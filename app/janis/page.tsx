@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { GroupsBand, type GroupType } from "@/components/GroupsBand";
 import { Header } from "@/components/Header";
 import { Icon, type IconName } from "@/components/Icons";
+import { OfficialSite } from "@/components/OfficialSite";
 import { janisPhotos, janisRooms } from "@/lib/janis-photos";
 import { fetchAirbnbReviews } from "@/lib/reviews";
 import { publishedDirectReviews } from "@/lib/guest-reviews";
@@ -17,6 +18,7 @@ import { houseDiscounts } from "@/lib/price-list";
 import { discountLabel } from "@/lib/price-math";
 import { paymentsEnabled } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site";
+import { officialSchema } from "@/lib/official";
 import Image from "next/image";
 import type { Metadata } from "next";
 
@@ -25,7 +27,7 @@ export const revalidate = 1800;
 const house = getProperty("janis");
 
 const description =
-  "Holiday house in Neoi Epivates, Greece, near Thessaloniki, for families and groups of up to 9 guests. Three bedrooms, four bathrooms, sea-view balconies, and a Blue Flag beach about 30 metres away.";
+  "Official website of Jani’s Beach House, Neoi Epivates (Nei Epivates), near Thessaloniki: a whole house for up to 9 guests, about 30 metres from the beach.";
 
 const title = "Jani’s Beach House, Neoi Epivates — beach house for 9 near Thessaloniki";
 
@@ -268,14 +270,7 @@ export default async function JanisPage() {
                 Registered short-term rental · {house.registration.label} {house.registration.number}
               </p>
             ) : null}
-            <a
-              className="text-link"
-              href="https://www.google.com/maps/search/?api=1&query=Jani%27s+Beach+House+Neoi+Epivates"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open in Google Maps
-            </a>
+            <OfficialSite property="janis" />
           </div>
           <iframe
             title="Map of Jani’s Beach House in Neoi Epivates"
@@ -292,21 +287,12 @@ export default async function JanisPage() {
             "@type": "VacationRental",
             identifier: "janis",
             name: "Jani’s Beach House",
-            alternateName: ["Janis Beach House", "Jani's Beach House", "Jani’s Beach House Neoi Epivates"],
-            sameAs: [house.airbnbUrl],
+            alternateName: ["Janis Beach House", "Jani's Beach House", "Jani’s Beach House Neoi Epivates", "Jani's Beach House Nei Epivates"],
+            ...officialSchema("janis"),
             url: `${getSiteUrl()}/janis`,
             image: janisPhotos.map((p) => `${getSiteUrl()}${p.src}`),
             description:
               `Beachfront house in Neoi Epivates for families and groups of up to ${house.maxGuests} guests, with three bedrooms, four bathrooms, and the sand about 30 metres away.`,
-            address: {
-              "@type": "PostalAddress",
-              addressLocality: "Neoi Epivates",
-              addressRegion: "Thermaikos",
-              addressCountry: "GR",
-            },
-            geo: { "@type": "GeoCoordinates", latitude: 40.502, longitude: 22.8943 },
-            latitude: 40.502,
-            longitude: 22.8943,
             containsPlace: {
               "@type": "Accommodation",
               additionalType: "EntirePlace",

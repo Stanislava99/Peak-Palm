@@ -30,7 +30,7 @@ import { getProperty, type PropertyId } from "@/lib/properties";
 import { listBlocked } from "@/lib/blocked-nights";
 import { calendarWithSources } from "@/lib/reservations";
 import {
-  AIRBNB_HOST_FEE, HOUSES, HOUSE_NAME, addDays, guestList, isLive, monthlyRevenue, money, movements, revenueYears, type Guest, type MonthBar,
+  AIRBNB_HOST_FEE, HOUSES, HOUSE_NAME, addDays, guestList, inPeriod, isLive, monthlyRevenue, money, movements, periodFromKey, periodMonths, previousPeriod, revenuePeriods, type Guest, type MonthBar, type Period,
 } from "@/lib/admin-data";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 
 type View = "today" | "calendar" | "bookings" | "guests" | "revenue" | "prices" | "reviews" | "inbox" | "setup" | "more";
 const VIEWS: View[] = ["today", "calendar", "bookings", "guests", "revenue", "prices", "reviews", "inbox", "setup", "more"];
-type Params = { view?: string; m?: string; span?: string; b?: string; y?: string };
+type Params = { view?: string; m?: string; span?: string; b?: string; y?: string; p?: string };
 
 /* ── Small pieces ──────────────────────────────────────── */
 
@@ -371,7 +371,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         ) : null}
         {view === "bookings" ? <BookingsView bookings={bookings} today={today} link={link} /> : null}
         {view === "guests" ? <GuestsView guests={guestList(bookings, today, optOuts)} today={today} link={link} /> : null}
-        {view === "revenue" ? <RevenueView bookings={bookings} year={Number(params.y) || Number(today.slice(0, 4))} today={today} link={link} /> : null}
+        {view === "revenue" ? <RevenueView bookings={bookings} period={periodFromKey(params.p ?? params.y)} today={today} link={link} /> : null}
         {view === "prices" ? <PricesView today={today} /> : null}
         {view === "reviews" ? <ReviewsView reviews={directReviews} /> : null}
         {view === "inbox" ? <InboxView questions={questions} database={dbConfigured()} /> : null}
@@ -462,7 +462,7 @@ function TodayView({
           <b>{money0(cashUpcoming)}</b>
           <span>Balances due at upcoming check-ins</span>
         <LinkPending /></Link>
-        <Link className="adm-kpi is-dark" href={go("revenue")}>
+        <Link className="adm-kpi is-dark" href={link({ view: "revenue", b: null, m: null, span: null, y: null, p: year })}>
           <small>Direct revenue {year}</small>
           <b>{money0(thisYear.booked)}</b>
           <span>{plural(thisYear.stays, "stay")} · {plural(thisYear.nights, "night")}</span>
@@ -813,7 +813,10 @@ function RevenueChart({ bars }: { bars: MonthBar[] }) {
   const left = 52;
   const bottom = 26;
   const inner = H - bottom - 10;
-  const bw = (W - left) / 12;
+  const n = Math.max(1, bars.length);
+  const bw = (W - left) / n;
+  // Long ranges: label every 2nd or 3rd month so the labels don't run into each other.
+  const every = n > 24 ? 3 : n > 14 ? 2 : 1;
   const y = (v: number) => H - bottom - (v / top) * inner;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * top);
   return (
@@ -827,18 +830,20 @@ function RevenueChart({ bars }: { bars: MonthBar[] }) {
         </g>
       ))}
       {bars.map((b, i) => {
-        const x = left + i * bw + bw * 0.18;
-        const w = bw * 0.64;
+        const w = Math.min(bw * 0.64, 40);
+        const x = left + i * bw + (bw - w) / 2;
         const hk = (b.kaja / top) * inner;
         const hj = (b.janis / top) * inner;
         return (
-          <g key={b.month}>
+          <g key={b.key}>
             <title>{`${b.label}: Villa Kaja ${formatMoney(b.kaja)} (${b.nights.kaja} nights) · Jani’s ${formatMoney(b.janis)} (${b.nights.janis} nights)`}</title>
             {hk > 0 ? <rect x={x} y={y(b.kaja)} width={w} height={hk} rx={3} className="is-kaja" /> : null}
             {hj > 0 ? <rect x={x} y={y(b.kaja + b.janis)} width={w} height={hj} rx={3} className="is-janis" /> : null}
-            <text x={x + w / 2} y={H - 8} textAnchor="middle" className="tick">
-              {b.label}
-            </text>
+            {i % every === 0 || b.label.includes("’") ? (
+              <text x={x + w / 2} y={H - 8} textAnchor="middle" className="tick">
+                {b.label}
+              </text>
+            ) : null}
           </g>
         );
       })}
@@ -846,32 +851,54 @@ function RevenueChart({ bars }: { bars: MonthBar[] }) {
   );
 }
 
-function RevenueView({ bookings, year, today, link }: { bookings: Booking[]; year: number; today: string; link: LinkFor }) {
-  const inYear = bookings.filter((b) => b.checkIn.startsWith(String(year)));
-  const lastYear = money(bookings.filter((b) => b.checkIn.startsWith(String(year - 1))));
-  const m = money(inYear);
-  const bars = monthlyRevenue(bookings, year);
-  const years = revenueYears(bookings, Number(today.slice(0, 4)));
-  const delta = lastYear.booked ? (m.booked - lastYear.booked) / lastYear.booked : null;
+function RevenueView({ bookings, period, today, link }: { bookings: Booking[]; period: Period; today: string; link: LinkFor }) {
+  const inRange = bookings.filter((b) => inPeriod(b, period));
+  const prev = previousPeriod(period);
+  const before = prev ? money(bookings.filter((b) => inPeriod(b, prev))) : null;
+  const m = money(inRange);
+  const bars = monthlyRevenue(bookings, periodMonths(bookings, period, today));
+  const { years, seasons } = revenuePeriods(bookings, today);
+  const delta = before?.booked ? (m.booked - before.booked) / before.booked : null;
   const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const href = (p: Period) => link({ p: p.kind === "all" ? null : p.key, y: null });
+  const pill = (p: Period) => (
+    <Link key={p.key} href={href(p)} aria-current={p.key === period.key ? "true" : undefined} scroll={false}>
+      {p.label}
+      <LinkPending />
+    </Link>
+  );
+  const scope =
+    period.kind === "all"
+      ? "all stays so far and booked ahead"
+      : period.kind === "year"
+        ? `stays checking in during ${period.label}`
+        : period.kind === "winter"
+          ? `the ${period.label} ski season (stays checking in November to April)`
+          : `the ${period.label} beach season (stays checking in May to October)`;
   return (
     <>
-      <PageHead title="Revenue" sub={`Money from bookings made on this website, by check-in date in ${year}. Airbnb and Booking.com payouts aren’t included.`}>
-        <nav className="adm-seg" aria-label="Year">
-          {years.map((y) => (
-            <Link key={y} href={link({ y: y === Number(today.slice(0, 4)) ? null : String(y) })} aria-current={y === year ? "true" : undefined} scroll={false}>
-              {y}
-            <LinkPending /></Link>
-          ))}
-        </nav>
-      </PageHead>
+      <PageHead title="Revenue" sub={`Money from bookings made on this website: ${scope}. Airbnb and Booking.com payouts aren’t included.`} />
+
+      <nav className="adm-periods" aria-label="Period">
+        <div className="adm-seg">{pill(periodFromKey("all"))}</div>
+        <div className="adm-period-group">
+          <span>Year</span>
+          <div className="adm-seg">{years.map(pill)}</div>
+        </div>
+        <div className="adm-period-group">
+          <span>Season</span>
+          <div className="adm-seg">{seasons.map(pill)}</div>
+        </div>
+      </nav>
 
       <div className="adm-kpis">
         <div className="adm-kpi is-dark">
-          <small>Booked</small>
+          <small>Booked · {period.label}</small>
           <b>{money0(m.booked)}</b>
           <span>
-            {delta === null ? `${plural(m.stays, "stay")}` : `${delta >= 0 ? "▲" : "▼"} ${pct(Math.abs(delta))} vs ${year - 1} (${money0(lastYear.booked)})`}
+            {delta === null || !prev || !before
+              ? `${plural(m.stays, "stay")} · ${plural(m.nights, "night")}`
+              : `${delta >= 0 ? "▲" : "▼"} ${pct(Math.abs(delta))} vs ${prev.label} (${money0(before.booked)})`}
           </span>
         </div>
         <div className="adm-kpi">
@@ -887,13 +914,13 @@ function RevenueView({ bookings, year, today, link }: { bookings: Booking[]; yea
         <div className="adm-kpi">
           <small>Refunded</small>
           <b>{money0(m.refunded)}</b>
-          <span>Deposits returned on declined bookings</span>
+          <span>Deposits returned on declined or cancelled bookings</span>
         </div>
       </div>
 
       <section className="adm-card">
         <div className="adm-card-head">
-          <h2>By month</h2>
+          <h2>By month of check-in</h2>
           <span className="cal-legend">
             <span>
               <i className="cal-key is-kaja" /> Villa Kaja
@@ -977,7 +1004,7 @@ function RevenueView({ bookings, year, today, link }: { bookings: Booking[]; yea
             </thead>
             <tbody>
               {HOUSES.map((h) => {
-                const hm = money(inYear.filter((b) => b.property === h.id));
+                const hm = money(inRange.filter((b) => b.property === h.id));
                 return (
                   <tr key={h.id}>
                     <td>{h.name}</td>

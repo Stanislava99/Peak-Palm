@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function HostLogin({ needsCode, emailLogin, passwordLogin }: { needsCode: boolean; emailLogin: boolean; passwordLogin: boolean }) {
   const [mode, setMode] = useState<"email" | "password">(emailLogin ? "email" : "password");
@@ -11,18 +11,23 @@ export function HostLogin({ needsCode, emailLogin, passwordLogin }: { needsCode:
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function submit(event?: React.FormEvent, codeNow = code) {
+    event?.preventDefault();
+    if (busy) return;
+    if (mode === "password" && needsCode && codeNow.length !== CODE_LENGTH) return setError("Enter all 6 digits of the code.");
     setBusy(true);
     setError(null);
     const response = await fetch("/api/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(mode === "email" ? { email } : { password, code }),
+      body: JSON.stringify(mode === "email" ? { email } : { password, code: codeNow }),
     });
     const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
     setBusy(false);
-    if (!response.ok) return setError(data.error ?? "Sorry, that didn’t go through. Please try again.");
+    if (!response.ok) {
+      setCode("");
+      return setError(data.error ?? "Sorry, that didn’t go through. Please try again.");
+    }
     if (mode === "email") setNotice(data.message ?? "Check your inbox.");
     else window.location.reload();
   }
@@ -49,7 +54,9 @@ export function HostLogin({ needsCode, emailLogin, passwordLogin }: { needsCode:
             <span>Admin password</span>
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           </label>
-          {needsCode ? <CodeField value={code} onChange={setCode} /> : null}
+          {needsCode ? (
+            <CodeField value={code} onChange={setCode} disabled={busy} onComplete={(c) => (password ? submit(undefined, c) : undefined)} />
+          ) : null}
         </>
       )}
       {error ? <p className="reserve-error">{error}</p> : null}
@@ -65,20 +72,108 @@ export function HostLogin({ needsCode, emailLogin, passwordLogin }: { needsCode:
   );
 }
 
-function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+const CODE_LENGTH = 6;
+
+/**
+ * The authenticator code as six separate boxes. Typing moves to the next box, Backspace goes back, and pasting
+ * or phone autofill spreads the digits across all six. Calls onComplete as soon as the sixth digit is in.
+ */
+function CodeField({
+  value,
+  onChange,
+  onComplete,
+  disabled,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onComplete?: (code: string) => void;
+  disabled?: boolean;
+  autoFocus?: boolean;
+}) {
+  const boxes = useRef<Array<HTMLInputElement | null>>([]);
+  // The code as typed so far, updated at once so fast typing doesn't read a value React hasn't shown yet.
+  const current = useRef(value);
+  current.current = value;
+  const digits = Array.from({ length: CODE_LENGTH }, (_, i) => value[i] ?? "");
+
+  useEffect(() => {
+    if (autoFocus) boxes.current[0]?.focus();
+  }, [autoFocus]);
+
+  // After a wrong code (the check finishes and the parent clears the value), put the cursor back in the first box.
+  const wasDisabled = useRef(false);
+  useEffect(() => {
+    if (wasDisabled.current && !disabled && value === "") boxes.current[0]?.focus();
+    wasDisabled.current = Boolean(disabled);
+  }, [value, disabled]);
+
+  function update(next: string, focusIndex: number) {
+    const clean = next.replace(/\D/g, "").slice(0, CODE_LENGTH);
+    current.current = clean;
+    onChange(clean);
+    boxes.current[Math.min(focusIndex, CODE_LENGTH - 1)]?.focus();
+    if (clean.length === CODE_LENGTH) onComplete?.(clean);
+  }
+
+  function typed(index: number, raw: string) {
+    const added = raw.replace(/\D/g, "");
+    if (!added) return;
+    // One digit fills this box; several (paste, phone autofill) fill from here onwards.
+    const code = current.current;
+    update(code.slice(0, index) + added + code.slice(index + added.length), Math.min(code.slice(0, index).length + added.length, CODE_LENGTH - 1));
+  }
+
+  function key(index: number, event: React.KeyboardEvent<HTMLInputElement>) {
+    const code = current.current;
+    if (event.key === "Backspace") {
+      event.preventDefault();
+      if (code[index]) update(code.slice(0, index) + code.slice(index + 1), index);
+      else if (index > 0) update(code.slice(0, index - 1) + code.slice(index), index - 1);
+    } else if (event.key === "ArrowLeft" && index > 0) {
+      event.preventDefault();
+      boxes.current[index - 1]?.focus();
+    } else if (event.key === "ArrowRight" && index < CODE_LENGTH - 1) {
+      event.preventDefault();
+      boxes.current[index + 1]?.focus();
+    }
+  }
+
   return (
-    <label>
-      <span>6-digit code from your authenticator app</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9 ]{6,7}"
-        maxLength={7}
-        required
-      />
-    </label>
+    <fieldset className="code-field" disabled={disabled}>
+      <legend>6-digit code from your authenticator app</legend>
+      <div className="code-boxes">
+        {digits.map((digit, index) => (
+          <input
+            key={index}
+            ref={(el) => {
+              boxes.current[index] = el;
+            }}
+            value={digit}
+            onChange={(e) => typed(index, e.target.value.replace(digit, "") || e.target.value)}
+            onBeforeInput={(e) => {
+              // Handle it ourselves when the box's 1-character limit would get in the way: a box that already
+              // has a digit, or several digits arriving at once (autofill, some keyboards and password managers).
+              const data = (e.nativeEvent as InputEvent).data ?? "";
+              if (/\d/.test(data) && (data.length > 1 || current.current[index])) {
+                e.preventDefault();
+                typed(index, data);
+              }
+            }}
+            onKeyDown={(e) => key(index, e)}
+            onFocus={(e) => e.target.select()}
+            onPaste={(e) => {
+              e.preventDefault();
+              update(e.clipboardData.getData("text"), CODE_LENGTH);
+            }}
+            inputMode="numeric"
+            autoComplete={index === 0 ? "one-time-code" : "off"}
+            maxLength={index === 0 ? CODE_LENGTH : 1}
+            aria-label={`Digit ${index + 1} of ${CODE_LENGTH}`}
+          />
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -95,14 +190,16 @@ export function VerifyLogin({ needsCode }: { needsCode: boolean }) {
     who = "";
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function submit(event?: React.FormEvent, codeNow = code) {
+    event?.preventDefault();
+    if (busy) return;
+    if (needsCode && codeNow.length !== CODE_LENGTH) return setError("Enter all 6 digits of the code.");
     setBusy(true);
     setError(null);
     const response = await fetch("/api/admin/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, code }),
+      body: JSON.stringify({ token, code: codeNow }),
     });
     const data = (await response.json().catch(() => ({}))) as { error?: string };
     if (response.ok) {
@@ -111,6 +208,7 @@ export function VerifyLogin({ needsCode }: { needsCode: boolean }) {
       return;
     }
     setBusy(false);
+    setCode("");
     setError(data.error ?? "Sorry, that didn’t go through. Please try again.");
   }
 
@@ -126,10 +224,10 @@ export function VerifyLogin({ needsCode }: { needsCode: boolean }) {
   return (
     <form className="host-login" onSubmit={submit}>
       {who ? <p className="checkout-fine" style={{ textAlign: "left", margin: 0 }}>Signing in as <b>{who}</b></p> : null}
-      {needsCode ? <CodeField value={code} onChange={setCode} /> : null}
-      {error ? <p className="reserve-error">{error}</p> : null}
+      {needsCode ? <CodeField value={code} onChange={setCode} disabled={busy} autoFocus onComplete={(c) => submit(undefined, c)} /> : null}
+      {error ? <p className="reserve-error" role="alert">{error}</p> : null}
       <button className="button primary" type="submit" disabled={busy}>
-        {busy ? "Signing in…" : "Sign in to the admin page"}
+        {busy ? "Checking…" : "Sign in to the admin page"}
       </button>
     </form>
   );

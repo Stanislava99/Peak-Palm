@@ -212,35 +212,109 @@ export function money(bookings: Booking[]): Money {
   return m;
 }
 
-export type MonthBar = { month: number; label: string; kaja: number; janis: number; nights: Record<PropertyId, number> };
+export type MonthBar = { key: string; label: string; kaja: number; janis: number; nights: Record<PropertyId, number> };
 
-/** Booked value per check-in month of a year, split by house (for the bar chart). */
-export function monthlyRevenue(bookings: Booking[], year: number): MonthBar[] {
-  const bars: MonthBar[] = Array.from({ length: 12 }, (_, i) => ({
-    month: i + 1,
-    label: new Date(Date.UTC(year, i, 1)).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }),
-    kaja: 0,
-    janis: 0,
-    nights: { kaja: 0, janis: 0 },
-  }));
+/* Periods for the revenue view. Stays count by check-in date. Winter runs November to April (ski season),
+   summer May to October (beach season). */
+
+export type Period = {
+  /** URL value: "all", "2026", "w2026" (winter starting November 2026) or "s2026". */
+  key: string;
+  kind: "all" | "year" | "winter" | "summer";
+  label: string;
+  /** Check-in from (inclusive) and to (exclusive), YYYY-MM-DD. Open for "all". */
+  from?: string;
+  to?: string;
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const yy = (y: number) => String(y).slice(-2);
+
+export function periodFromKey(key: string | undefined): Period {
+  const m = /^(w|s)?(\d{4})$/.exec(key ?? "");
+  if (!m) return { key: "all", kind: "all", label: "All time" };
+  const y = Number(m[2]);
+  if (m[1] === "w") return { key: `w${y}`, kind: "winter", label: `Winter ${yy(y)}–${yy(y + 1)}`, from: `${y}-11-01`, to: `${y + 1}-05-01` };
+  if (m[1] === "s") return { key: `s${y}`, kind: "summer", label: `Summer ${y}`, from: `${y}-05-01`, to: `${y}-11-01` };
+  return { key: String(y), kind: "year", label: String(y), from: `${y}-01-01`, to: `${y + 1}-01-01` };
+}
+
+/** The same period a year earlier, for the comparison under "Booked". */
+export function previousPeriod(p: Period): Period | null {
+  if (p.kind === "all") return null;
+  const y = Number(p.key.replace(/\D/g, ""));
+  return periodFromKey(`${p.kind === "winter" ? "w" : p.kind === "summer" ? "s" : ""}${y - 1}`);
+}
+
+/** The season a check-in date falls in, as a period key. */
+export function seasonKey(date: string) {
+  const y = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  if (month >= 11) return `w${y}`;
+  if (month <= 4) return `w${y - 1}`;
+  return `s${y}`;
+}
+
+export const inPeriod = (b: Booking, p: Period) => (!p.from || b.checkIn >= p.from) && (!p.to || b.checkIn < p.to);
+
+/** Years and seasons that have stays, newest first, always including the current ones. */
+export function revenuePeriods(bookings: Booking[], today: string) {
+  const years = new Set<number>([Number(today.slice(0, 4))]);
+  const seasons = new Set<string>([seasonKey(today)]);
   for (const b of bookings) {
-    if (!isLive(b) || !b.checkIn.startsWith(String(year))) continue;
-    const bar = bars[Number(b.checkIn.slice(5, 7)) - 1];
+    if (!isLive(b) || !b.checkIn) continue;
+    years.add(Number(b.checkIn.slice(0, 4)));
+    seasons.add(seasonKey(b.checkIn));
+  }
+  const seasonOrder = (k: string) => Number(k.slice(1)) + (k[0] === "w" ? 0.5 : 0);
+  return {
+    years: [...years].sort((a, b) => b - a).map((y) => periodFromKey(String(y))),
+    seasons: [...seasons].sort((a, b) => seasonOrder(b) - seasonOrder(a)).map((k) => periodFromKey(k)),
+  };
+}
+
+/** Months (YYYY-MM) the chart shows: the period's months, or for "all" every month from the first stay to the last. */
+export function periodMonths(bookings: Booking[], p: Period, today: string) {
+  let from = p.from?.slice(0, 7);
+  let to = p.to?.slice(0, 7);
+  if (!from || !to) {
+    const months = bookings.filter(isLive).map((b) => b.checkIn.slice(0, 7)).sort();
+    const year = today.slice(0, 4);
+    from = months[0] && months[0] < `${year}-01` ? months[0] : `${year}-01`;
+    const last = months[months.length - 1];
+    const end = last && last > `${year}-12` ? last : `${year}-12`;
+    const [ey, em] = end.split("-").map(Number);
+    to = em === 12 ? `${ey + 1}-01` : `${ey}-${pad(em + 1)}`;
+  }
+  const out: string[] = [];
+  let [y, m] = from.split("-").map(Number);
+  while (`${y}-${pad(m)}` < to && out.length < 120) {
+    out.push(`${y}-${pad(m)}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+/** Booked value per check-in month, split by house (for the bar chart). */
+export function monthlyRevenue(bookings: Booking[], months: string[]): MonthBar[] {
+  const crossesYears = new Set(months.map((k) => k.slice(0, 4))).size > 1;
+  const bars: MonthBar[] = months.map((key) => {
+    const [y, m] = key.split("-").map(Number);
+    const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+    return { key, label: crossesYears && (m === 1 || key === months[0]) ? `${month} ’${yy(y)}` : month, kaja: 0, janis: 0, nights: { kaja: 0, janis: 0 } };
+  });
+  const byKey = new Map(bars.map((bar) => [bar.key, bar]));
+  for (const b of bookings) {
+    const bar = isLive(b) ? byKey.get(b.checkIn.slice(0, 7)) : undefined;
+    if (!bar) continue;
     bar[b.property] += b.directTotal;
     bar.nights[b.property] += nightsBetween(b.checkIn, b.checkOut);
   }
   return bars;
-}
-
-export function stayYear(b: Booking) {
-  return Number(b.checkIn.slice(0, 4));
-}
-
-/** Years that have any stays, newest first, always including the current year. */
-export function revenueYears(bookings: Booking[], current: number) {
-  const years = new Set<number>([current]);
-  for (const b of bookings) if (isLive(b) && b.checkIn) years.add(stayYear(b));
-  return [...years].sort((a, b) => b - a);
 }
 
 /* ── Occupancy (calendar) ──────────────────────────────── */

@@ -8,7 +8,6 @@ import { GroupsBand, type GroupType } from "@/components/GroupsBand";
 import { Header } from "@/components/Header";
 import { Icon, type IconName } from "@/components/Icons";
 import { OfficialSite } from "@/components/OfficialSite";
-import { QuickFacts } from "@/components/QuickFacts";
 import { photos, rooms } from "@/lib/photos";
 import { getProperty } from "@/lib/properties";
 import { fetchAirbnbReviews } from "@/lib/reviews";
@@ -243,23 +242,17 @@ export default async function VillaKajaPage() {
 
         <MeetHosts property="kaja" house="Villa Kaja" reviewCount={rating.count} communication={rating.categories.communication} />
 
-        <QuickFacts
-          property="kaja"
+        <Faq
+          items={faqs(DIRECT_DISCOUNT_LABEL)}
           summary={`Villa Kaja is a private holiday chalet in Bansko, Bulgaria, rented as a whole house to one group of up to ${house.maxGuests} guests, with five en-suite bedrooms, a private sauna, and the gondola about five minutes on foot.`}
-          rows={[
-            ["What it is", "A whole private chalet, booked by one group only"],
-            ["Guests", `Up to ${house.maxGuests}`],
-            ["Bedrooms", "5: four double or triple rooms and one apartment for four, each with its own bathroom"],
-            ["Bathrooms", "5.5"],
-            ["Extras", "Private sauna, ski storage, living room with a large TV and foosball, private parking"],
+          facts={[
+            ["Guests and rooms", `Up to ${house.maxGuests} guests · 5 bedrooms, each with its own bathroom`],
             ["Gondola", "About 5 minutes on foot"],
-            ["Check-in and check-out", "Check-in after 4:00 pm, check-out by 11:00 am"],
-            ["Nearest airport", "Sofia, about two and a half hours by car"],
-            ["Booking direct", `${DIRECT_DISCOUNT_LABEL} below booking platforms, with a 50% deposit online and the rest on arrival`],
+            ["Check-in", "After 4:00 pm · check-out by 11:00 am"],
+            ["Nearest airport", "Sofia, about 2.5 hours by car"],
+            ["Extras", "Private sauna, ski storage, private parking"],
           ]}
         />
-
-        <Faq items={faqs(DIRECT_DISCOUNT_LABEL)} />
 
         <section id="location" className="section location">
           <div>

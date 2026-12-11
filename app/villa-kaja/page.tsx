@@ -297,12 +297,6 @@ export default async function VillaKajaPage() {
               numberOfPartialBathrooms: 1,
               occupancy: { "@type": "QuantitativeValue", value: house.maxGuests },
             },
-            aggregateRating: {
-              "@type": "AggregateRating",
-              ratingValue: rating.score,
-              reviewCount: rating.count,
-              bestRating: 5,
-            },
           }),
         }}
       />

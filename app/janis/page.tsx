@@ -303,12 +303,6 @@ export default async function JanisPage() {
               numberOfBathroomsTotal: 4,
               occupancy: { "@type": "QuantitativeValue", value: house.maxGuests },
             },
-            aggregateRating: {
-              "@type": "AggregateRating",
-              ratingValue: rating.score,
-              reviewCount: rating.count,
-              bestRating: 5,
-            },
           }),
         }}
       />

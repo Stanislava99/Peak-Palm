@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { GroupsBand, type GroupType } from "@/components/GroupsBand";
 import { Header } from "@/components/Header";
 import { Icon, type IconName } from "@/components/Icons";
+import { OfficialSite } from "@/components/OfficialSite";
 import { photos, rooms } from "@/lib/photos";
 import { getProperty } from "@/lib/properties";
 import { fetchAirbnbReviews } from "@/lib/reviews";
@@ -17,6 +18,7 @@ import { houseDiscounts } from "@/lib/price-list";
 import { discountLabel } from "@/lib/price-math";
 import { paymentsEnabled } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site";
+import { officialSchema } from "@/lib/official";
 import Image from "next/image";
 
 export const revalidate = 1800;
@@ -25,12 +27,12 @@ const house = getProperty("kaja");
 const AIRBNB_URL = house.airbnbUrl;
 
 const description =
-  "Private holiday house in Bansko, Bulgaria, for groups of up to 15 guests. Five bedrooms, each with a bathroom, a private sauna, ski storage, parking, and about a five-minute walk to the gondola.";
+  "Official website of Villa Kaja, Bansko: a private chalet for up to 15 guests with five en-suite bedrooms and a sauna, five minutes’ walk from the gondola.";
 
 const title = "Villa Kaja Bansko — group chalet for 15 near the gondola";
 
 export const metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: "/villa-kaja" },
   openGraph: {
@@ -240,7 +242,10 @@ export default async function VillaKajaPage() {
 
         <MeetHosts property="kaja" house="Villa Kaja" reviewCount={rating.count} communication={rating.categories.communication} />
 
-        <Faq items={faqs(DIRECT_DISCOUNT_LABEL)} />
+        <Faq
+          items={faqs(DIRECT_DISCOUNT_LABEL)}
+          summary={`Villa Kaja is a private holiday chalet in Bansko, Bulgaria, rented as a whole house to one group of up to ${house.maxGuests} guests, with five en-suite bedrooms, a private sauna, and the gondola about five minutes on foot.`}
+        />
 
         <section id="location" className="section location">
           <div>
@@ -261,18 +266,11 @@ export default async function VillaKajaPage() {
                 Registered tourist accommodation · {house.registration.label} {house.registration.number}
               </p>
             ) : null}
-            <a
-              className="text-link"
-              href="https://www.google.com/maps/search/?api=1&query=18+Sveti+Ivan+Rilski+Street+Bansko"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open in Google Maps
-            </a>
+            <OfficialSite property="kaja" />
           </div>
           <iframe
             title="Map of Villa Kaja in Bansko"
-            src="https://www.openstreetmap.org/export/embed.html?bbox=23.470%2C41.823%2C23.492%2C41.835&layer=mapnik&marker=41.8289%2C23.4803"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=23.470%2C41.823%2C23.492%2C41.835&layer=mapnik&marker=41.82893%2C23.48080"
           />
         </section>
       </main>
@@ -286,19 +284,10 @@ export default async function VillaKajaPage() {
             identifier: "villa-kaja",
             name: "Villa Kaja",
             alternateName: ["Villa Kaja Bansko", "Vila Kaja", "Вила Кая", "Вила Кая Банско"],
-            sameAs: [house.airbnbUrl, house.bookingUrl].filter(Boolean),
+            ...officialSchema("kaja"),
             url: `${getSiteUrl()}/villa-kaja`,
             image: photos.map((p) => `${getSiteUrl()}${p.src}`),
             description: `Private holiday chalet in Bansko for groups of up to ${house.maxGuests} guests, with five bedrooms, a private sauna, and the gondola about five minutes on foot.`,
-            address: {
-              "@type": "PostalAddress",
-              streetAddress: "18 Sveti Ivan Rilski Street",
-              addressLocality: "Bansko",
-              addressCountry: "BG",
-            },
-            geo: { "@type": "GeoCoordinates", latitude: 41.8289, longitude: 23.4803 },
-            latitude: 41.8289,
-            longitude: 23.4803,
             containsPlace: {
               "@type": "Accommodation",
               additionalType: "EntirePlace",
@@ -307,12 +296,6 @@ export default async function VillaKajaPage() {
               numberOfFullBathrooms: 5,
               numberOfPartialBathrooms: 1,
               occupancy: { "@type": "QuantitativeValue", value: house.maxGuests },
-            },
-            aggregateRating: {
-              "@type": "AggregateRating",
-              ratingValue: rating.score,
-              reviewCount: rating.count,
-              bestRating: 5,
             },
           }),
         }}

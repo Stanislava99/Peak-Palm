@@ -1,12 +1,20 @@
 export type FaqItem = { question: string; answer: string };
 
 /** "Before you book" questions, plus matching FAQPage structured data built from the same list. */
-export function Faq({ items }: { items: FaqItem[] }) {
+export function Faq({
+  items,
+  summary,
+}: {
+  items: FaqItem[];
+  /** One plain sentence about the house, easy for search engines and AI answers to quote. */
+  summary?: string;
+}) {
   return (
     <section id="faq" className="section faq">
       <div className="section-head">
         <p className="eyebrow">Questions</p>
         <h2>Before you book</h2>
+        {summary ? <p>{summary}</p> : null}
       </div>
       <div className="faq-list">
         {items.map((item) => (

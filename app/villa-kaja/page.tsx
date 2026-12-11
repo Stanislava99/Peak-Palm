@@ -245,13 +245,6 @@ export default async function VillaKajaPage() {
         <Faq
           items={faqs(DIRECT_DISCOUNT_LABEL)}
           summary={`Villa Kaja is a private holiday chalet in Bansko, Bulgaria, rented as a whole house to one group of up to ${house.maxGuests} guests, with five en-suite bedrooms, a private sauna, and the gondola about five minutes on foot.`}
-          facts={[
-            ["Guests and rooms", `Up to ${house.maxGuests} guests · 5 bedrooms, each with its own bathroom`],
-            ["Gondola", "About 5 minutes on foot"],
-            ["Check-in", "After 4:00 pm · check-out by 11:00 am"],
-            ["Nearest airport", "Sofia, about 2.5 hours by car"],
-            ["Extras", "Private sauna, ski storage, private parking"],
-          ]}
         />
 
         <section id="location" className="section location">

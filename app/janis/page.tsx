@@ -251,13 +251,6 @@ export default async function JanisPage() {
         <Faq
           items={faqs(DIRECT_DISCOUNT_LABEL)}
           summary={`Jani’s Beach House is a holiday house in Neoi Epivates (Nei Epivates), Greece, near Thessaloniki, rented as a whole house to one group of up to ${house.maxGuests} guests, about 30 metres from a Blue Flag sandy beach.`}
-          facts={[
-            ["Guests and rooms", `Up to ${house.maxGuests} guests · 3 bedrooms, 4 bathrooms`],
-            ["Beach", "Blue Flag sandy beach about 30 metres away"],
-            ["Check-in", "Self check-in with a lockbox"],
-            ["Nearest airport", "Thessaloniki, about 9 km"],
-            ["Extras", "Sea-view balconies, private backyard, sunbeds and umbrellas"],
-          ]}
         />
 
         <section id="location" className="section location">

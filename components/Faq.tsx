@@ -4,13 +4,10 @@ export type FaqItem = { question: string; answer: string };
 export function Faq({
   items,
   summary,
-  facts,
 }: {
   items: FaqItem[];
   /** One plain sentence about the house, easy for search engines and AI answers to quote. */
   summary?: string;
-  /** A few key facts at a glance, shown above the questions. */
-  facts?: Array<[string, string]>;
 }) {
   return (
     <section id="faq" className="section faq">
@@ -19,16 +16,6 @@ export function Faq({
         <h2>Before you book</h2>
         {summary ? <p>{summary}</p> : null}
       </div>
-      {facts?.length ? (
-        <dl className="faq-facts">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
       <div className="faq-list">
         {items.map((item) => (
           <details key={item.question}>

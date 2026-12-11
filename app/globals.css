@@ -2807,9 +2807,3 @@ a.adm-kpi:hover { border-color: var(--sea); }
 @media (max-width: 1040px) and (min-width: 901px) {
   .site-header nav .nav-extra { display: none; }
 }
-
-/* Key facts above the FAQ on the house pages */
-.faq-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 32px; max-width: 820px; margin: 0 0 36px; }
-.faq-facts div { border-left: 2px solid var(--brass); padding-left: 14px; }
-.faq-facts dt { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.faq-facts dd { margin: 4px 0 0; }

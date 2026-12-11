@@ -8,6 +8,7 @@ import { GroupsBand, type GroupType } from "@/components/GroupsBand";
 import { Header } from "@/components/Header";
 import { Icon, type IconName } from "@/components/Icons";
 import { OfficialSite } from "@/components/OfficialSite";
+import { QuickFacts } from "@/components/QuickFacts";
 import { janisPhotos, janisRooms } from "@/lib/janis-photos";
 import { fetchAirbnbReviews } from "@/lib/reviews";
 import { publishedDirectReviews } from "@/lib/guest-reviews";
@@ -247,6 +248,22 @@ export default async function JanisPage() {
         />
 
         <MeetHosts property="janis" house="Jani’s Beach House" reviewCount={rating.count} communication={rating.categories.communication} />
+
+        <QuickFacts
+          property="janis"
+          summary={`Jani’s Beach House is a holiday house in Neoi Epivates (Nei Epivates), Greece, near Thessaloniki, rented as a whole house to one group of up to ${house.maxGuests} guests, about 30 metres from a Blue Flag sandy beach.`}
+          rows={[
+            ["What it is", "A whole house, booked by one group only"],
+            ["Guests", `Up to ${house.maxGuests}`],
+            ["Bedrooms", "3 enclosed bedrooms, one of them a duplex with beds on two levels"],
+            ["Bathrooms", "4"],
+            ["Beach", "Blue Flag sandy beach about 30 metres away, with sunbeds and umbrellas included"],
+            ["Extras", "Sea-view balconies, a private backyard, kitchen, dining table and living room"],
+            ["Check-in", "Self check-in with a lockbox. Quiet hours 11:00 pm to 8:00 am"],
+            ["Nearest airport", "Thessaloniki Airport, about 9 km; Thessaloniki centre about 20 km"],
+            ["Booking direct", `${DIRECT_DISCOUNT_LABEL} below booking platforms, with a 50% deposit online and the rest on arrival`],
+          ]}
+        />
 
         <Faq items={faqs(DIRECT_DISCOUNT_LABEL)} />
 

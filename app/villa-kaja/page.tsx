@@ -32,7 +32,7 @@ const description =
 const title = "Villa Kaja Bansko — group chalet for 15 near the gondola";
 
 export const metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: "/villa-kaja" },
   openGraph: {

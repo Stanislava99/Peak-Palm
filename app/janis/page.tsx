@@ -29,10 +29,10 @@ const house = getProperty("janis");
 const description =
   "Official website of Jani’s Beach House, Neoi Epivates (Nei Epivates), near Thessaloniki: a whole house for up to 9 guests, about 30 metres from the beach.";
 
-const title = "Jani’s Beach House, Neoi Epivates — beach house for 9 near Thessaloniki";
+const title = "Jani’s Beach House, Neoi Epivates — for 9, near Thessaloniki";
 
 export const metadata: Metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: "/janis" },
   openGraph: {

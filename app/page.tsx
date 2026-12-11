@@ -16,7 +16,7 @@ import type { Metadata } from "next";
 export const revalidate = 3600;
 
 const description =
-  "Holiday houses in Bansko, Bulgaria and Neoi Epivates, Greece. Villa Kaja sleeps 15 near the gondola. Jani’s Beach House sleeps 9, about 30 metres from the beach.";
+  "Holiday houses in Bansko, Bulgaria and Neoi Epivates, Greece: Villa Kaja sleeps 15 near the gondola, Jani’s Beach House sleeps 9, 30 m from the beach.";
 
 export const metadata: Metadata = {
   title: { absolute: `${brand.name} · Villa Kaja Bansko and Jani’s Beach House Greece` },

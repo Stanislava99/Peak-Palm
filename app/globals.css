@@ -2809,8 +2809,8 @@ a.adm-kpi:hover { border-color: var(--sea); }
 
 /* Authenticator code: six boxes */
 .code-field { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
-.code-field legend { padding: 0; margin-bottom: 8px; font-size: 0.85rem; color: var(--muted); }
-.code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 360px; }
+.code-field legend { width: 100%; padding: 0; margin-bottom: 8px; font-size: 0.85rem; color: var(--muted); text-align: center; }
+.code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 360px; margin-inline: auto; }
 .host-login .code-boxes input { width: 100%; min-width: 0; padding: 12px 0; text-align: center; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .host-login .code-boxes input:focus { outline: 2px solid var(--brass); outline-offset: 1px; border-color: transparent; }
 .code-field:disabled .code-boxes input { opacity: 0.6; }

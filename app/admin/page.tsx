@@ -27,6 +27,9 @@ import { notifyDepositPaid } from "@/lib/booking-notify";
 import { fetchAirbnbCalendar } from "@/lib/listings";
 import { fetchBookingNights } from "@/lib/ical";
 import { getProperty, type PropertyId } from "@/lib/properties";
+import { listThreads, waitingThreadCount, type ThreadWithMessages } from "@/lib/chat";
+import { ChatReply, ConnectTelegram } from "@/components/AdminChat";
+import { botName, telegramChatId, telegramConfigured, telegramToken, webhookInfo } from "@/lib/telegram";
 import { listBlocked } from "@/lib/blocked-nights";
 import { calendarWithSources } from "@/lib/reservations";
 import {
@@ -238,7 +241,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const needsCalendar = view === "calendar";
   const range = monthRange(month, span);
   const calendarRows = needsCalendar && paymentsEnabled() && dbConfigured() ? calendarBookings(range.from, range.to).catch(() => null) : Promise.resolve(null);
-  const [upkept, first, calendarFromDb, other, questions, reviewReports, optOuts] = await Promise.all([
+  const [upkept, first, calendarFromDb, other, questions, reviewReports, optOuts, chats, waitingChats, telegram] = await Promise.all([
     upkeep,
     loaded,
     calendarRows,
@@ -246,6 +249,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     dbConfigured() ? listQuestions().catch(() => [] as QuestionRow[]) : Promise.resolve([] as QuestionRow[]),
     view === "setup" ? Promise.all([loadAirbnbReviews("kaja"), loadAirbnbReviews("janis")]) : Promise.resolve(null),
     dbConfigured() ? listOptOuts().catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+    view === "inbox" && dbConfigured() ? listThreads().catch(() => [] as ThreadWithMessages[]) : Promise.resolve([] as ThreadWithMessages[]),
+    dbConfigured() ? waitingThreadCount().catch(() => 0) : Promise.resolve(0),
+    view === "setup" ? telegramStatus() : Promise.resolve(null),
   ]);
 
   let bookings: Booking[] = [];
@@ -281,7 +287,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { id: "revenue", label: "Revenue", mobile: true },
     { id: "prices", label: "Prices" },
     { id: "reviews", label: "Reviews", badge: newReviews.length },
-    { id: "inbox", label: "Questions", badge: recentQuestions.length },
+    { id: "inbox", label: "Messages", badge: recentQuestions.length + waitingChats },
     { id: "setup", label: "Setup" },
   ];
   const env = appEnv() === "test" ? "Test site" : "Live site";
@@ -319,7 +325,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </aside>
 
       <nav className="adm-tabbar" aria-label="Admin">
-        {[...nav.filter((n) => n.mobile), { id: "more" as View, label: "More", badge: newReviews.length + recentQuestions.length }].map((item) => (
+        {[...nav.filter((n) => n.mobile), { id: "more" as View, label: "More", badge: newReviews.length + recentQuestions.length + waitingChats }].map((item) => (
           <Link
             key={item.id}
             href={go(item.id)}
@@ -353,7 +359,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         ) : null}
 
         {view === "today" ? (
-          <TodayView bookings={bookings} pending={pending} today={today} link={link} go={go} newReviews={newReviews.length} questions={recentQuestions.length} />
+          <TodayView bookings={bookings} pending={pending} today={today} link={link} go={go} newReviews={newReviews.length} questions={recentQuestions.length} chats={waitingChats} />
         ) : null}
         {view === "calendar" ? (
           <>
@@ -374,8 +380,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {view === "revenue" ? <RevenueView bookings={bookings} year={Number(params.y) || Number(today.slice(0, 4))} today={today} link={link} /> : null}
         {view === "prices" ? <PricesView today={today} /> : null}
         {view === "reviews" ? <ReviewsView reviews={directReviews} /> : null}
-        {view === "inbox" ? <InboxView questions={questions} database={dbConfigured()} /> : null}
-        {view === "setup" ? <SetupView reviewReports={reviewReports} /> : null}
+        {view === "inbox" ? <InboxView questions={questions} chats={chats} database={dbConfigured()} /> : null}
+        {view === "setup" ? <SetupView reviewReports={reviewReports} telegram={telegram} /> : null}
         {view === "more" ? <MoreView nav={nav} go={go} /> : null}
       </main>
 
@@ -418,6 +424,7 @@ function TodayView({
   go,
   newReviews,
   questions,
+  chats,
 }: {
   bookings: Booking[];
   pending: Booking[];
@@ -426,6 +433,7 @@ function TodayView({
   go: (v: View) => string;
   newReviews: number;
   questions: number;
+  chats: number;
 }) {
   const mv = movements(bookings, today, 14);
   const year = today.slice(0, 4);
@@ -474,7 +482,7 @@ function TodayView({
           <div className="adm-card-head">
             <h2>Needs attention</h2>
           </div>
-          {pending.length === 0 && cashOverdue.length === 0 && !newReviews && !questions ? (
+          {pending.length === 0 && cashOverdue.length === 0 && !newReviews && !questions && !chats ? (
             <p className="adm-empty">All clear. Nothing needs you right now.</p>
           ) : null}
           {pending.map((b) => (
@@ -506,6 +514,11 @@ function TodayView({
           {newReviews ? (
             <Link className="adm-task is-link" href={go("reviews")}>
               <span className="adm-task-title">{plural(newReviews, "new guest review")} to publish or keep off the website</span>
+            <LinkPending /></Link>
+          ) : null}
+          {chats ? (
+            <Link className="adm-task is-link" href={go("inbox")}>
+              <span className="adm-task-title">{plural(chats, "website chat")} waiting for a reply</span>
             <LinkPending /></Link>
           ) : null}
           {questions ? (
@@ -1039,13 +1052,52 @@ function ReviewsView({ reviews }: { reviews: DirectReview[] }) {
   );
 }
 
-function InboxView({ questions, database }: { questions: QuestionRow[]; database: boolean }) {
+function InboxView({ questions, chats, database }: { questions: QuestionRow[]; chats: ThreadWithMessages[]; database: boolean }) {
   return (
     <>
-      <PageHead title="Questions" sub="Sent from the “Ask a question” form on the house pages. Each one was also emailed to the hosts." />
+      <PageHead
+        title="Messages"
+        sub={`Chats from the website bubble${telegramConfigured() ? " (also in your Telegram group, where you can reply too)" : ""}, and questions from the “Ask a question” form.`}
+      />
       <div className="adm-list">
-        {!database ? <p className="adm-card adm-empty">Questions are kept here once the database is connected. Until then they arrive by email only.</p> : null}
-        {database && !questions.length ? <p className="adm-card adm-empty">No questions yet.</p> : null}
+        {!database ? <p className="adm-card adm-empty">Messages are kept here once the database is connected. Until then questions arrive by email only.</p> : null}
+        {database && !chats.length && !questions.length ? <p className="adm-card adm-empty">No messages yet.</p> : null}
+        {chats.length ? <h2 className="adm-list-title">Website chats</h2> : null}
+        {chats.map((t) => {
+          const house = t.property ? HOUSE_NAME[t.property] : "Website";
+          return (
+            <article className={`adm-card adm-chat${t.waiting ? " is-waiting" : ""}`} key={t.id}>
+              <div className="adm-task-top">
+                <div>
+                  <p className="adm-eyebrow">
+                    {house} · started {clock(t.createdAt)}
+                    {t.waiting ? " · waiting for you" : ""}
+                  </p>
+                  <h3>{t.name || "Guest"}</h3>
+                  {t.email ? <small className="adm-sub">{t.email}</small> : <small className="adm-sub">No email given: they see replies when they open the chat</small>}
+                </div>
+                {t.email ? (
+                  <a className="adm-btn" href={`mailto:${t.email}?subject=${encodeURIComponent(`Your message about ${house}`)}`}>
+                    Email instead
+                  </a>
+                ) : null}
+              </div>
+              <ol className="adm-chat-log">
+                {t.messages.map((m) => (
+                  <li key={m.id} className={`is-${m.sender}`}>
+                    <span>{m.body}</span>
+                    <small>
+                      {m.sender === "host" ? `${m.author} · ` : ""}
+                      {clock(m.at)}
+                    </small>
+                  </li>
+                ))}
+              </ol>
+              <ChatReply id={t.id} />
+            </article>
+          );
+        })}
+        {questions.length ? <h2 className="adm-list-title">Questions from the form</h2> : null}
         {questions.map((q) => {
           const house = q.property === "kaja" || q.property === "janis" ? HOUSE_NAME[q.property] : "Website";
           const subject = encodeURIComponent(`Re: your question about ${house}`);
@@ -1072,7 +1124,28 @@ function InboxView({ questions, database }: { questions: QuestionRow[]; database
   );
 }
 
-function SetupView({ reviewReports }: { reviewReports: Array<{ reviews: unknown[]; notes: string[] }> | null }) {
+type TelegramStatus = { bot: string | null; hooked: boolean; error: string | null };
+
+async function telegramStatus(): Promise<TelegramStatus | null> {
+  if (!telegramToken()) return null;
+  const [bot, info] = await Promise.all([botName(), webhookInfo()]);
+  const url = info.ok ? (info.result?.url ?? "") : "";
+  return {
+    bot,
+    hooked: url === `${getSiteUrl()}/api/telegram/webhook`,
+    error: info.ok ? (info.result?.last_error_message ?? null) : (info.description ?? "Telegram didn’t answer"),
+  };
+}
+
+function telegramRow(t: TelegramStatus | null): { label: string; value: React.ReactNode; ok: boolean } {
+  if (!telegramToken()) return { label: "Chat replies (Telegram)", value: "TELEGRAM_BOT_TOKEN missing, so website chats arrive by email and are answered here", ok: false };
+  if (!t?.bot) return { label: "Chat replies (Telegram)", value: "The bot token was refused by Telegram. Copy it again from @BotFather.", ok: false };
+  if (!telegramChatId()) return { label: "Chat replies (Telegram)", value: `@${t.bot} works. Add it to your group, send /chatid there and put the number in TELEGRAM_CHAT_ID.`, ok: false };
+  if (!t.hooked) return { label: "Chat replies (Telegram)", value: `@${t.bot} posts to your group, but replies won’t come back until you press “Connect Telegram” below.`, ok: false };
+  return { label: "Chat replies (Telegram)", value: `@${t.bot} · guest messages go to your group; swipe-reply to answer${t.error ? ` · last problem: ${t.error}` : ""}`, ok: !t.error };
+}
+
+function SetupView({ reviewReports, telegram }: { reviewReports: Array<{ reviews: unknown[]; notes: string[] }> | null; telegram: TelegramStatus | null }) {
   const stripe = stripeSetup();
   const same = secretKeyFor("kaja") === secretKeyFor("janis") && Boolean(secretKeyFor("kaja"));
   const rows: Array<{ label: string; value: React.ReactNode; ok: boolean }> = [
@@ -1087,6 +1160,7 @@ function SetupView({ reviewReports }: { reviewReports: Array<{ reviews: unknown[
       ok: dbConfigured(),
     },
     { label: "Email", value: emailConfigured() ? `Notifications go to ${notifyEmails().join(", ")}` : "Email isn’t set up, so no emails are being sent", ok: emailConfigured() },
+    telegramRow(telegram),
     { label: "Review requests", value: process.env.CRON_SECRET ? "Sent automatically the day after check-out" : "CRON_SECRET missing, so review requests aren’t sent automatically", ok: Boolean(process.env.CRON_SECRET) },
     ...(reviewReports
       ? reviewReports.map((r, i) => ({
@@ -1112,6 +1186,19 @@ function SetupView({ reviewReports }: { reviewReports: Array<{ reviews: unknown[
           ))}
         </ul>
       </section>
+      {telegramToken() ? (
+        <section className="adm-card">
+          <div className="adm-card-head">
+            <h2>Website chat in Telegram</h2>
+          </div>
+          <p className="adm-sub">
+            Guest messages from the chat bubble are posted in your Telegram group. Swipe to reply to one (or long-press → Reply) and the answer appears
+            in the guest’s chat; if they’ve left the page and gave an email, it is emailed to them too. A 👍 under your message means it was delivered,
+            🕊 means it was also emailed. Press the button once after setting up the bot, and again if the site’s address changes.
+          </p>
+          <ConnectTelegram connected={Boolean(telegram?.hooked)} />
+        </section>
+      ) : null}
       <section className="adm-card">
         <div className="adm-card-head">
           <h2>How bookings work</h2>

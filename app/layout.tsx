@@ -4,6 +4,8 @@ import { appEnv } from "@/lib/site-config";
 import { analyticsWebsiteId } from "@/lib/analytics";
 import { Analytics } from "@/components/Analytics";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
+import { ChatWidget } from "@/components/ChatWidget";
+import { dbConfigured } from "@/lib/db";
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Cormorant_Garamond, Jost } from "next/font/google";
 import "./globals.css";
@@ -54,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${cinzel.variable} ${cormorant.variable} ${jost.variable}`}>
       <body>
         {children}
+        {dbConfigured() ? <ChatWidget hosts={brand.hosts} /> : null}
         <Analytics websiteId={analyticsWebsiteId()} />
         <VercelAnalytics />
         {appEnv() === "test" ? (

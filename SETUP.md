@@ -128,6 +128,28 @@ When everything works on the test site, repeat steps 3–4 with live keys for th
 - To test now: confirm a test booking, then click **Send review request** on it in `/admin`.
 - Publish critical reviews too; under EU consumer rules you must not hide genuine negative reviews. Use “Don’t publish” only for abusive, off-topic or personal-data content.
 
+## 7. Website chat, answered from Telegram
+
+Every public page has a "Chat with us" bubble (it needs the database). Guest messages go to a Telegram group with
+Frosina and Nikola; replying to a message in Telegram sends the answer back to the guest's chat window. If the guest
+has left the page and gave an email, the answer is emailed to them too. Chats can also be read and answered in the
+admin under **Messages**. Without Telegram, guest messages are emailed to `NOTIFY_EMAILS` instead.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, pick a name (e.g. *Sea & Ski Chat*) and a username ending in
+   `bot`. Copy the token it gives you.
+2. Create a Telegram group with Frosina and Nikola (e.g. *Sea & Ski guests*) and add the bot to it.
+   Use a separate bot and group for the test site, so test chats don't reach the live group.
+3. In Vercel → the project → Settings → Environment Variables, add `TELEGRAM_BOT_TOKEN` and redeploy.
+4. Open the admin → **Setup** and press **Connect Telegram**.
+5. In the group, send `/chatid`. The bot answers with a number (it starts with `-`). Add it as `TELEGRAM_CHAT_ID`
+   in Vercel and redeploy.
+6. Send `/chatid` again: the bot should say the group is connected. Then write in the chat bubble on the site and
+   reply to the bot's message in Telegram.
+
+How to answer: **swipe the guest's message to the left (or long-press → Reply)** and type. A 👍 on your message
+means it reached the guest's chat; 🕊 means it was also emailed. Messages written in the group without replying to
+a guest message stay between the hosts. Chats are deleted after 2 years without activity.
+
 ## Visitor analytics (Umami Cloud)
 
 - Dashboard: https://cloud.umami.is.

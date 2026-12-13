@@ -209,6 +209,34 @@ alter table price_defaults add column if not exists included_guests int check (i
 alter table price_defaults add column if not exists extra_guest numeric(10,2) not null default 0 check (extra_guest >= 0);
 alter table price_defaults add column if not exists discount numeric(5,2) not null default 10 check (discount between 0 and 90);
 alter table price_periods add column if not exists discount numeric(5,2) check (discount is null or discount between 0 and 90);
+
+-- Website chat. The guest's browser keeps the thread id and a secret (only its hash is stored here).
+-- Guest messages are forwarded to the hosts' Telegram group; telegram_id links a Telegram message
+-- back to its thread, so a host's swipe-reply in Telegram lands in the right chat.
+create table if not exists chat_threads (
+  id text primary key,
+  token_hash text not null,
+  property text,
+  name text not null default '',
+  email text not null default '',
+  page text not null default '',
+  created_at timestamptz not null default now(),
+  last_guest_at timestamptz,
+  last_host_at timestamptz,
+  guest_seen_at timestamptz
+);
+create index if not exists chat_threads_by_activity on chat_threads (greatest(last_guest_at, last_host_at) desc);
+create table if not exists chat_messages (
+  id bigserial primary key,
+  thread_id text not null references chat_threads(id) on delete cascade,
+  sender text not null check (sender in ('guest', 'host')),
+  author text not null default '',
+  body text not null,
+  telegram_id bigint,
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_messages_by_thread on chat_messages (thread_id, id);
+create index if not exists chat_messages_by_telegram on chat_messages (telegram_id) where telegram_id is not null;
 `;
 
 /**
@@ -276,4 +304,5 @@ export async function tidyDb() {
      delete from booking_events where ref in (select ref from gone)`,
   );
   await q("delete from questions where created_at < now() - interval '2 years'");
+  await q("delete from chat_threads where coalesce(greatest(last_guest_at, last_host_at), created_at) < now() - interval '2 years'");
 }

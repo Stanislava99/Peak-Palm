@@ -237,6 +237,9 @@ create table if not exists chat_messages (
 );
 create index if not exists chat_messages_by_thread on chat_messages (thread_id, id);
 create index if not exists chat_messages_by_telegram on chat_messages (telegram_id) where telegram_id is not null;
+-- Each conversation gets its own topic in the hosts' Telegram group (when the group has Topics turned on).
+alter table chat_threads add column if not exists telegram_topic_id bigint;
+create index if not exists chat_threads_by_topic on chat_threads (telegram_topic_id) where telegram_topic_id is not null;
 `;
 
 /**

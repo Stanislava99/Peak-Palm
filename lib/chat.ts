@@ -20,6 +20,7 @@ export type ChatThread = {
   lastGuestAt: string | null;
   lastHostAt: string | null;
   guestSeenAt: string | null;
+  telegramTopicId: number | null;
 };
 
 type ThreadRow = {
@@ -33,6 +34,7 @@ type ThreadRow = {
   last_guest_at: Date | null;
   last_host_at: Date | null;
   guest_seen_at: Date | null;
+  telegram_topic_id: string | null;
 };
 type MessageRow = { id: string; sender: "guest" | "host"; author: string; body: string; created_at: Date };
 
@@ -50,6 +52,7 @@ function toThread(r: ThreadRow): ChatThread {
     lastGuestAt: iso(r.last_guest_at),
     lastHostAt: iso(r.last_host_at),
     guestSeenAt: iso(r.guest_seen_at),
+    telegramTopicId: r.telegram_topic_id ? Number(r.telegram_topic_id) : null,
   };
 }
 
@@ -105,6 +108,22 @@ export async function addMessage(threadId: string, sender: "guest" | "host", aut
 
 export async function setTelegramId(messageId: number, telegramId: number) {
   await q("update chat_messages set telegram_id = $2 where id = $1", [messageId, telegramId]);
+}
+
+/**
+ * Saves the conversation's Telegram topic. Only the first one wins (two quick messages could both try
+ * to make one); returns false if another topic was saved first. `replace` swaps a topic that was deleted.
+ */
+export async function setTopic(threadId: string, topicId: number | null, replace?: number): Promise<boolean> {
+  const rows = replace
+    ? await q("update chat_threads set telegram_topic_id = $2 where id = $1 and telegram_topic_id = $3 returning id", [threadId, topicId, replace])
+    : await q("update chat_threads set telegram_topic_id = $2 where id = $1 and telegram_topic_id is null returning id", [threadId, topicId]);
+  return rows.length > 0;
+}
+
+export async function threadForTopic(topicId: number): Promise<string | null> {
+  const rows = await q<{ id: string }>("select id from chat_threads where telegram_topic_id = $1 limit 1", [topicId]);
+  return rows[0]?.id ?? null;
 }
 
 /** The thread a Telegram message belongs to (the guest message a host replied to, or an earlier reply). */

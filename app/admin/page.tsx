@@ -29,7 +29,7 @@ import { fetchBookingNights } from "@/lib/ical";
 import { getProperty, type PropertyId } from "@/lib/properties";
 import { listThreads, waitingThreadCount, type ThreadWithMessages } from "@/lib/chat";
 import { ChatReply, ConnectTelegram } from "@/components/AdminChat";
-import { botName, telegramChatId, telegramConfigured, telegramToken, webhookInfo } from "@/lib/telegram";
+import { botName, telegramChatId, telegramConfigured, telegramToken, topicSupport, webhookInfo } from "@/lib/telegram";
 import { listBlocked } from "@/lib/blocked-nights";
 import { calendarWithSources } from "@/lib/reservations";
 import {
@@ -1124,16 +1124,17 @@ function InboxView({ questions, chats, database }: { questions: QuestionRow[]; c
   );
 }
 
-type TelegramStatus = { bot: string | null; hooked: boolean; error: string | null };
+type TelegramStatus = { bot: string | null; hooked: boolean; error: string | null; topics: { forum: boolean; canManage: boolean } | null };
 
 async function telegramStatus(): Promise<TelegramStatus | null> {
   if (!telegramToken()) return null;
-  const [bot, info] = await Promise.all([botName(), webhookInfo()]);
+  const [bot, info, topics] = await Promise.all([botName(), webhookInfo(), topicSupport()]);
   const url = info.ok ? (info.result?.url ?? "") : "";
   return {
     bot,
     hooked: url === `${getSiteUrl()}/api/telegram/webhook`,
     error: info.ok ? (info.result?.last_error_message ?? null) : (info.description ?? "Telegram didn’t answer"),
+    topics,
   };
 }
 
@@ -1142,7 +1143,14 @@ function telegramRow(t: TelegramStatus | null): { label: string; value: React.Re
   if (!t?.bot) return { label: "Chat replies (Telegram)", value: "The bot token was refused by Telegram. Copy it again from @BotFather.", ok: false };
   if (!telegramChatId()) return { label: "Chat replies (Telegram)", value: `@${t.bot} works. Add it to your group, send /chatid there and put the number in TELEGRAM_CHAT_ID.`, ok: false };
   if (!t.hooked) return { label: "Chat replies (Telegram)", value: `@${t.bot} posts to your group, but replies won’t come back until you press “Connect Telegram” below.`, ok: false };
-  return { label: "Chat replies (Telegram)", value: `@${t.bot} · guest messages go to your group; swipe-reply to answer${t.error ? ` · last problem: ${t.error}` : ""}`, ok: !t.error };
+  const problem = t.error ? ` · last problem: ${t.error}` : "";
+  if (t.topics?.forum && t.topics.canManage) {
+    return { label: "Chat replies (Telegram)", value: `@${t.bot} · each guest gets their own topic in your group; write in it to answer${problem}`, ok: !t.error };
+  }
+  const fix = !t.topics?.forum
+    ? "Turn on Topics in the group (group info → Edit → Topics) so each guest gets their own topic."
+    : "Make the bot an admin with “Manage topics” so it can give each guest their own topic.";
+  return { label: "Chat replies (Telegram)", value: `@${t.bot} · all chats arrive in one stream (swipe-reply to answer). ${fix}${problem}`, ok: false };
 }
 
 function SetupView({ reviewReports, telegram }: { reviewReports: Array<{ reviews: unknown[]; notes: string[] }> | null; telegram: TelegramStatus | null }) {
@@ -1192,9 +1200,10 @@ function SetupView({ reviewReports, telegram }: { reviewReports: Array<{ reviews
             <h2>Website chat in Telegram</h2>
           </div>
           <p className="adm-sub">
-            Guest messages from the chat bubble are posted in your Telegram group. Swipe to reply to one (or long-press → Reply) and the answer appears
-            in the guest’s chat; if they’ve left the page and gave an email, it is emailed to them too. A 👍 under your message means it was delivered,
-            🕊 means it was also emailed. Press the button once after setting up the bot, and again if the site’s address changes.
+            Each guest who writes in the chat bubble gets their own topic in your Telegram group (named after the guest, the house and the day).
+            Anything you write in that topic goes to the guest; if they’ve left the page and gave an email, it is emailed to them too. A 👍 under
+            your message means it was delivered, 🕊 means it was also emailed. Talk between yourselves in General or a topic of your own. Press the
+            button once after setting up the bot, and again if the site’s address changes.
           </p>
           <ConnectTelegram connected={Boolean(telegram?.hooked)} />
         </section>

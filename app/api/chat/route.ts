@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbConfigured } from "@/lib/db";
-import { CHAT_MAX, addMessage, countGuestMessages, createThread, markGuestSeen, messagesAfter, threadForGuest, updateContact } from "@/lib/chat";
-import { forwardGuestMessage } from "@/lib/chat-notify";
+import { CHAT_MAX, addMessage, countGuestMessages, createThread, getThread, markGuestSeen, messagesAfter, threadForGuest, updateContact } from "@/lib/chat";
+import { contactUpdated, forwardGuestMessage } from "@/lib/chat-notify";
 import { isPropertyId } from "@/lib/properties";
 import { NO_STORE, cleanText, clientIp, deny, guard, rateLimit } from "@/lib/security";
 
@@ -53,6 +53,8 @@ export async function POST(request: Request) {
     if (!thread) return deny("Chat not found.", 404);
     if (!email && !name) return deny("Add your email.", 400);
     await updateContact(thread.id, name, email);
+    const fresh = await getThread(thread.id).catch(() => null);
+    if (fresh) await contactUpdated(fresh).catch(() => {});
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   }
 

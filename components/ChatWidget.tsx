@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type TouchEvent } from "react";
 import { track } from "@/lib/track";
 
 type Message = { id: number; sender: "guest" | "host"; author: string; body: string; at: string };
@@ -101,6 +101,11 @@ export function ChatWidget({ hosts }: { hosts: string }) {
   const pushedRef = useRef(false);
   const [unread, setUnread] = useState(0);
   const [mobile, setMobile] = useState(false);
+  const [ios, setIos] = useState(false);
+  /** Re-fits the panel to the visible screen right now (set while the chat is open on a phone). */
+  const refitRef = useRef<() => void>(() => {});
+  /** The keyboard's height, learnt the first time it opens (iPhone), so the next time we can make room in advance. */
+  const keyboardRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -116,6 +121,8 @@ export function ChatWidget({ hosts }: { hosts: string }) {
 
   useEffect(() => {
     setChat(load());
+    setIos(/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    keyboardRef.current = Number(window.sessionStorage.getItem("seaski-kb")) || 0;
     const media = window.matchMedia(MOBILE);
     const onMedia = () => setMobile(media.matches);
     onMedia();
@@ -253,6 +260,15 @@ export function ChatWidget({ hosts }: { hosts: string }) {
       const next = `${Math.round(vv.offsetTop)}:${Math.round(vv.height)}`;
       if (next === last) return;
       last = next;
+      const keyboard = Math.round(window.innerHeight - vv.height);
+      if (keyboard > 120 && keyboard !== keyboardRef.current) {
+        keyboardRef.current = keyboard;
+        try {
+          window.sessionStorage.setItem("seaski-kb", String(keyboard));
+        } catch {
+          /* ignore */
+        }
+      }
       const atBottom = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 60;
       panel.style.top = `${Math.round(vv.offsetTop)}px`;
       panel.style.height = `${Math.round(vv.height)}px`;
@@ -260,6 +276,10 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(fit);
+    };
+    refitRef.current = () => {
+      last = "";
+      fit();
     };
     fit();
     vv?.addEventListener("resize", schedule);
@@ -277,6 +297,7 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     const panel = panelRef.current;
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
+      refitRef.current = () => {};
       vv?.removeEventListener("resize", schedule);
       vv?.removeEventListener("scroll", schedule);
       window.removeEventListener("popstate", onBack);
@@ -386,6 +407,32 @@ export function ChatWidget({ hosts }: { hosts: string }) {
       setHasEmail(true);
       setContactState("idle");
     } else setContactState("error");
+  }
+
+  /**
+   * iPhone: Safari slides the whole screen up to show the text box above the keyboard, and only then can
+   * the chat be put back, which looks like a jump. So before the keyboard opens, shrink the chat to the
+   * space it will leave (its height is remembered, or estimated the first time) and focus without scrolling:
+   * the box is already where it needs to be, so Safari has nothing to slide.
+   */
+  function onTouchEnd(event: TouchEvent<HTMLTextAreaElement>) {
+    const el = event.currentTarget;
+    if (!ios || !mobile || document.activeElement === el) return;
+    event.preventDefault();
+    const panel = panelRef.current;
+    const keyboard = keyboardRef.current || Math.round(window.innerHeight * 0.42);
+    if (panel) {
+      panel.style.top = "0px";
+      panel.style.height = `${window.innerHeight - keyboard}px`;
+    }
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+    el.focus({ preventScroll: true });
+  }
+
+  function onBlur() {
+    // The keyboard is closing: give the chat its full height back once it's gone.
+    window.setTimeout(() => refitRef.current(), 320);
   }
 
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -554,6 +601,8 @@ export function ChatWidget({ hosts }: { hosts: string }) {
             enterKeyHint={mobile ? "enter" : "send"}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
+            onTouchEnd={onTouchEnd}
+            onBlur={onBlur}
           />
           <button type="submit" disabled={!text.trim()} aria-label="Send">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

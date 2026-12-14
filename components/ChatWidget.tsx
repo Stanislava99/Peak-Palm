@@ -1,19 +1,28 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { track } from "@/lib/track";
 
 type Message = { id: number; sender: "guest" | "host"; author: string; body: string; at: string };
-type Saved = { id: string; token: string; seen?: number };
+/** A message on screen: saved ones have a numeric id; ones still on their way have a local key. */
+type Shown = Message & { key: string; state?: "sending" | "failed" };
+type Saved = { id: string; token: string; seen?: number; noContact?: boolean };
 
 const STORE = "seaski-chat";
 const HIDDEN = /^\/(admin|host|checkout|cancel|review|unsubscribe)(\/|$)/;
 const MAX = 1000;
+const MOBILE = "(max-width: 900px)";
+
+const SUGGESTIONS: Record<"kaja" | "janis" | "home", string[]> = {
+  kaja: ["Is it free on my dates?", "Price for my group?", "How far is the gondola?", "Check-in time?"],
+  janis: ["Is it free on my dates?", "Price for my group?", "How far is the beach?", "Is there parking?"],
+  home: ["Which house suits my group?", "Is it free on my dates?", "Price for my group?", "How do I book direct?"],
+};
 
 function propertyFor(path: string) {
-  if (path.startsWith("/villa-kaja")) return "kaja";
-  if (path.startsWith("/janis")) return "janis";
+  if (path.startsWith("/villa-kaja")) return "kaja" as const;
+  if (path.startsWith("/janis")) return "janis" as const;
   return null;
 }
 
@@ -27,15 +36,53 @@ function load(): Saved | null {
   }
 }
 
-function save(value: Saved) {
+function save(value: Saved | null) {
   try {
-    window.localStorage.setItem(STORE, JSON.stringify(value));
+    if (value) window.localStorage.setItem(STORE, JSON.stringify(value));
+    else window.localStorage.removeItem(STORE);
   } catch {
     /* private mode: the chat still works until the page is closed */
   }
 }
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86_400_000);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** Links, emails and phone numbers in a host's message become tappable. Everything else stays plain text. */
+function linkify(text: string): ReactNode[] {
+  const pattern = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])|([\w.+-]+@[\w-]+\.[\w.-]+)|(\+\d[\d\s-]{7,}\d)/g;
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    const at = match.index ?? 0;
+    if (at > last) out.push(text.slice(last, at));
+    const [whole, url, email, phone] = match;
+    const href = url ? url : email ? `mailto:${email}` : `tel:${phone.replace(/[\s-]/g, "")}`;
+    out.push(
+      <a key={at} href={href} target={url ? "_blank" : undefined} rel={url ? "noopener noreferrer" : undefined}>
+        {whole}
+      </a>,
+    );
+    last = at + whole.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+const initials = (hosts: string) =>
+  hosts
+    .split(/\s*(?:&|and|,)\s*/)
+    .map((n) => n.trim().charAt(0))
+    .filter(Boolean)
+    .slice(0, 2);
 
 /**
  * The chat bubble on the public pages. Messages go to the hosts' Telegram group (or email);
@@ -45,31 +92,54 @@ export function ChatWidget({ hosts }: { hosts: string }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState<Saved | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [hasEmail, setHasEmail] = useState(false);
+  const [messages, setMessages] = useState<Shown[]>([]);
+  const [hasEmail, setHasEmail] = useState(true);
   const [text, setText] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [contact, setContact] = useState({ name: "", email: "" });
+  const [contactState, setContactState] = useState<"idle" | "saving" | "error">("idle");
+  const [skipContact, setSkipContact] = useState(false);
+  const pushedRef = useRef(false);
   const [unread, setUnread] = useState(0);
+  const [mobile, setMobile] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const lastId = messages.length ? messages[messages.length - 1].id : 0;
+  const panelRef = useRef<HTMLElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const saved = messages.filter((m) => !m.state);
+  const lastId = saved.length ? saved[saved.length - 1].id : 0;
   const lastIdRef = useRef(0);
   const openRef = useRef(false);
+  const chatRef = useRef<Saved | null>(null);
   lastIdRef.current = lastId;
   openRef.current = open;
+  chatRef.current = chat;
 
   useEffect(() => {
     setChat(load());
+    const media = window.matchMedia(MOBILE);
+    const onMedia = () => setMobile(media.matches);
+    onMedia();
+    media.addEventListener("change", onMedia);
     const fromHash = () => {
       if (window.location.hash === "#chat") setOpen(true);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
-    return () => window.removeEventListener("hashchange", fromHash);
+    return () => {
+      media.removeEventListener("change", onMedia);
+      window.removeEventListener("hashchange", fromHash);
+    };
+  }, []);
+
+  const merge = useCallback((incoming: Message[]) => {
+    if (!incoming.length) return;
+    setMessages((old) => {
+      const known = new Set(old.filter((m) => !m.state).map((m) => m.id));
+      const fresh = incoming.filter((m) => !known.has(m.id)).map((m) => ({ ...m, key: `m${m.id}` }));
+      if (!fresh.length) return old;
+      const confirmed = [...old.filter((m) => !m.state), ...fresh].sort((a, b) => a.id - b.id);
+      return [...confirmed, ...old.filter((m) => m.state)];
+    });
   }, []);
 
   const poll = useCallback(
@@ -81,11 +151,7 @@ export function ChatWidget({ hosts }: { hosts: string }) {
       if (!response) return;
       if (response.status === 404) {
         // The chat was deleted (or the browser holds an old one): start fresh next time.
-        try {
-          window.localStorage.removeItem(STORE);
-        } catch {
-          /* ignore */
-        }
+        save(null);
         setChat(null);
         setMessages([]);
         return;
@@ -93,14 +159,9 @@ export function ChatWidget({ hosts }: { hosts: string }) {
       if (!response.ok) return;
       const data = (await response.json()) as { messages: Message[]; hasEmail: boolean };
       setHasEmail(data.hasEmail);
-      if (!data.messages.length) return;
-      setMessages((old) => {
-        const known = new Set(old.map((m) => m.id));
-        const fresh = data.messages.filter((m) => !known.has(m.id));
-        return fresh.length ? [...old, ...fresh] : old;
-      });
+      merge(data.messages);
     },
-    [],
+    [merge],
   );
 
   // First load, then keep checking: often while the chat is open, now and then while it's closed.
@@ -114,7 +175,7 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     const tick = async () => {
       if (stopped) return;
       if (document.visibilityState === "visible") await poll(current, lastIdRef.current);
-      if (!stopped) timer = window.setTimeout(tick, openRef.current ? 4000 : 30000);
+      if (!stopped) timer = window.setTimeout(tick, openRef.current ? 3500 : 30000);
     };
     tick();
     const wake = () => {
@@ -131,11 +192,17 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     };
   }, [chatId, chatToken, poll]);
 
-  // Unread host replies while the chat is closed.
+  // Opening the chat checks for replies straight away.
+  useEffect(() => {
+    if (open && chatRef.current) poll(chatRef.current, lastIdRef.current);
+  }, [open, poll]);
+
+  // Unread replies: badge on the bubble, and "(1) New message" in the tab title while the page is hidden.
   useEffect(() => {
     if (!chat) return;
     const seen = chat.seen ?? 0;
-    if (open) {
+    const visible = typeof document !== "undefined" && document.visibilityState === "visible";
+    if (open && visible) {
       if (lastId > seen) {
         const next = { ...chat, seen: lastId };
         save(next);
@@ -143,212 +210,367 @@ export function ChatWidget({ hosts }: { hosts: string }) {
       }
       setUnread(0);
     } else {
-      setUnread(messages.filter((m) => m.sender === "host" && m.id > seen).length);
+      setUnread(saved.filter((m) => m.sender === "host" && m.id > seen).length);
     }
-  }, [open, lastId, messages, chat]);
+  }, [open, lastId, saved, chat]);
 
   useEffect(() => {
-    if (open) listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [open, messages.length]);
+    const base = document.title.replace(/^\(\d+\) New message · /, "");
+    document.title = unread ? `(${unread}) New message · ${base}` : base;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && openRef.current && chatRef.current) {
+        const next = { ...chatRef.current, seen: lastIdRef.current };
+        save(next);
+        setChat(next);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [unread]);
+
+  useLayoutEffect(() => {
+    if (open) listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [open, messages.length, hasEmail]);
+
+  // Phones: full screen, page behind doesn't scroll, the keyboard never covers the input, Back closes the chat.
+  useEffect(() => {
+    if (!open || !mobile) return;
+    const html = document.documentElement;
+    const scrollY = window.scrollY;
+    html.classList.add("chat-locked");
+    document.body.style.top = `-${scrollY}px`;
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!panelRef.current || !vv) return;
+      panelRef.current.style.height = `${vv.height}px`;
+      panelRef.current.style.transform = `translateY(${vv.offsetTop}px)`;
+      listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+    };
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    // A history step for the chat, so the phone's Back button closes it instead of leaving the page.
+    if (window.location.hash !== "#chat") {
+      history.pushState({ chat: true }, "", "#chat");
+      pushedRef.current = true;
+    }
+    const onBack = () => {
+      pushedRef.current = false;
+      setOpen(false);
+    };
+    window.addEventListener("popstate", onBack);
+    const panel = panelRef.current;
+    return () => {
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("popstate", onBack);
+      html.classList.remove("chat-locked");
+      document.body.style.top = "";
+      if (panel) {
+        panel.style.height = "";
+        panel.style.transform = "";
+      }
+      window.scrollTo(0, scrollY);
+      if (!pushedRef.current && window.location.hash === "#chat") {
+        history.replaceState(history.state, "", window.location.pathname + window.location.search);
+      }
+    };
+  }, [open, mobile]);
 
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => inputRef.current?.focus(), 60);
+    // On phones, don't pop the keyboard up over the welcome and quick questions.
+    const t = mobile ? 0 : window.setTimeout(() => inputRef.current?.focus(), 80);
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mobile]);
+
+  // The text box grows with what's typed (Safari doesn't support CSS field-sizing yet).
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [text, open]);
+
+  function close() {
+    if (pushedRef.current) {
+      history.back(); // closes through the popstate handler
+    } else setOpen(false);
+    window.setTimeout(() => fabRef.current?.focus(), 0);
+  }
 
   if (HIDDEN.test(pathname)) return null;
 
   const property = propertyFor(pathname);
   const house = property === "kaja" ? "Villa Kaja" : property === "janis" ? "Jani’s Beach House" : "our two houses";
+  const letters = initials(hosts);
 
-  async function send(event?: FormEvent) {
-    event?.preventDefault();
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    setError(null);
+  async function deliver(body: string, key: string) {
+    setMessages((old) => old.map((m) => (m.key === key ? { ...m, state: "sending" } : m)));
+    const current = chatRef.current;
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "send",
-          id: chat?.id,
-          token: chat?.token,
-          property,
-          page: pathname,
-          name: chat ? undefined : name,
-          email: chat ? undefined : email,
-          text: body,
-        }),
+        body: JSON.stringify({ action: "send", id: current?.id, token: current?.token, property, page: pathname, text: body }),
       });
       const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: Message; id?: string; token?: string };
-      if (!response.ok || !data.ok || !data.message) {
-        setError(data.error ?? "The message didn’t go through. Please try again.");
-        return;
-      }
+      if (!response.ok || !data.ok || !data.message) throw new Error(data.error);
       if (data.id && data.token) {
         const next = { id: data.id, token: data.token, seen: data.message.id };
         save(next);
         setChat(next);
-        setHasEmail(Boolean(email.trim()));
+        setHasEmail(false);
         track("Chat started", { house: property ?? "home" });
       }
-      setMessages((old) => (old.some((m) => m.id === data.message!.id) ? old : [...old, data.message!]));
-      setText("");
+      const real = data.message;
+      setMessages((old) => {
+        const without = old.filter((m) => m.key !== key);
+        return without.some((m) => m.id === real.id && !m.state) ? without : [...without.filter((m) => !m.state), { ...real, key: `m${real.id}` }, ...without.filter((m) => m.state)];
+      });
     } catch {
-      setError("The message didn’t go through. Check your connection and try again.");
-    } finally {
-      setSending(false);
+      setMessages((old) => old.map((m) => (m.key === key ? { ...m, state: "failed" } : m)));
     }
   }
 
-  async function saveEmail(event: FormEvent) {
+  function send(body: string) {
+    const clean = body.trim().slice(0, MAX);
+    if (!clean) return;
+    const key = `p${Date.now()}`;
+    setMessages((old) => [...old, { id: 0, key, sender: "guest", author: "", body: clean, at: new Date().toISOString(), state: "sending" }]);
+    setText("");
+    deliver(clean, key);
+  }
+
+  function submit(event?: FormEvent) {
+    event?.preventDefault();
+    send(text);
+    inputRef.current?.focus();
+  }
+
+  async function saveContact(event: FormEvent) {
     event.preventDefault();
-    if (!chat || !contactEmail.trim()) return;
+    if (!chat || !contact.email.trim()) return;
+    setContactState("saving");
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "contact", id: chat.id, token: chat.token, email: contactEmail }),
+      body: JSON.stringify({ action: "contact", id: chat.id, token: chat.token, name: contact.name, email: contact.email }),
     }).catch(() => null);
-    const data = (await response?.json().catch(() => ({}))) as { ok?: boolean; error?: string } | undefined;
-    if (response?.ok && data?.ok) setHasEmail(true);
-    else setError(data?.error ?? "That email couldn’t be saved.");
+    const data = (await response?.json().catch(() => ({}))) as { ok?: boolean } | undefined;
+    if (response?.ok && data?.ok) {
+      setHasEmail(true);
+      setContactState("idle");
+    } else setContactState("error");
   }
 
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    // Enter sends on a computer; on a phone Enter makes a new line and the button sends.
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !mobile) {
       event.preventDefault();
-      send();
+      submit();
     }
   }
 
-  const waiting = messages.length > 0 && messages[messages.length - 1].sender === "guest";
+  const lastGuest = [...messages].reverse().find((m) => m.sender === "guest");
+  const awaitingReply = messages.length > 0 && messages[messages.length - 1].sender === "guest" && !messages[messages.length - 1].state;
+  const showSuggestions = messages.length === 0;
 
   return (
     <>
-      {open ? (
-        <section className="chat-panel" role="dialog" aria-label={`Chat with ${hosts}`}>
-          <header className="chat-head">
-            <span className="chat-avatar" aria-hidden="true">
-              {hosts.charAt(0)}
-            </span>
-            <div>
-              <b>{hosts}</b>
-              <small>Your hosts · usually reply quickly during the day</small>
-            </div>
-            <button type="button" className="chat-close" onClick={() => setOpen(false)} aria-label="Close the chat">
-              ×
-            </button>
-          </header>
-
-          <div className="chat-list" ref={listRef} aria-live="polite">
-            <p className="chat-msg is-host">
-              <span>
-                Hi! 👋 Ask us anything about {house}: dates, prices, arrival, extra beds, the area. We answer here ourselves, not a robot.
+      <section
+        ref={panelRef}
+        className={`chat-panel${open ? " is-open" : ""}`}
+        role="dialog"
+        aria-modal={mobile ? true : undefined}
+        aria-label={`Chat with ${hosts}`}
+        aria-hidden={!open}
+        inert={!open}
+      >
+        <header className="chat-head">
+          <span className="chat-avatars" aria-hidden="true">
+            {letters.map((l, i) => (
+              <span key={i} className="chat-avatar">
+                {l}
               </span>
-            </p>
-            {messages.map((m) => (
-              <p key={m.id} className={`chat-msg is-${m.sender}`}>
-                {m.sender === "host" ? <b className="chat-author">{m.author}</b> : null}
-                <span>{m.body}</span>
-                <small>{time(m.at)}</small>
-              </p>
             ))}
-            {waiting ? (
-              <p className="chat-note">
-                Sent to {hosts}. You can close this window: the reply will appear here{hasEmail ? " and we’ll email it to you" : ""}.
-              </p>
-            ) : null}
-            {chat && !hasEmail ? (
-              <form className="chat-email" onSubmit={saveEmail}>
-                <label htmlFor="chat-contact">In case you leave the page, where can we email the reply?</label>
-                <div>
-                  <input
-                    id="chat-contact"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={contactEmail}
-                    onChange={(e) => setContactEmail(e.target.value)}
-                  />
-                  <button type="submit">Save</button>
-                </div>
-              </form>
-            ) : null}
+          </span>
+          <div className="chat-title">
+            <b>{hosts}</b>
+            <small>Your hosts · we reply ourselves, usually within the hour</small>
+          </div>
+          <button type="button" className="chat-close" onClick={close} aria-label="Close the chat">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              {mobile ? (
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              )}
+            </svg>
+          </button>
+        </header>
+
+        <div className="chat-list" ref={listRef} aria-live="polite">
+          <div className="chat-intro">
+            <span className="chat-avatars is-large" aria-hidden="true">
+              {letters.map((l, i) => (
+                <span key={i} className="chat-avatar">
+                  {l}
+                </span>
+              ))}
+            </span>
+            <p>
+              <b>Hi! 👋</b> Ask us anything about {house}: dates, prices, arrival, extra beds, the area.
+            </p>
           </div>
 
-          <form className="chat-compose" onSubmit={send}>
-            {!chat ? (
-              <div className="chat-who">
-                <input aria-label="Your name (optional)" placeholder="Name (optional)" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-                <input
-                  aria-label="Your email (optional)"
-                  placeholder="Email (optional)"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  maxLength={160}
-                />
-              </div>
-            ) : null}
-            {error ? <p className="chat-error">{error}</p> : null}
-            <div className="chat-row">
-              <textarea
-                ref={inputRef}
-                rows={1}
-                placeholder="Write a message…"
-                aria-label="Your message"
-                value={text}
-                maxLength={MAX}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKey}
+          {messages.map((m, i) => {
+            const prev = messages[i - 1];
+            const next = messages[i + 1];
+            const newDay = !prev || dayLabel(prev.at) !== dayLabel(m.at);
+            const startsGroup = newDay || !prev || prev.sender !== m.sender || prev.author !== m.author;
+            const endsGroup = !next || next.sender !== m.sender || next.author !== m.author || dayLabel(next.at) !== dayLabel(m.at);
+            return (
+              <Fragment key={m.key}>
+                {newDay ? <p className="chat-day">{dayLabel(m.at)}</p> : null}
+                <div className={`chat-msg is-${m.sender}${startsGroup ? " is-first" : ""}${endsGroup ? " is-last" : ""}${m.state ? ` is-${m.state}` : ""}`}>
+                  {m.sender === "host" && startsGroup ? <b className="chat-author">{m.author}</b> : null}
+                  <p>{m.sender === "host" ? linkify(m.body) : m.body}</p>
+                  {endsGroup || m.state ? (
+                    <small className="chat-meta">
+                      {m.state === "sending" ? (
+                        "Sending…"
+                      ) : m.state === "failed" ? (
+                        <button type="button" onClick={() => deliver(m.body, m.key)}>
+                          Not sent · Tap to retry
+                        </button>
+                      ) : (
+                        <>
+                          {time(m.at)}
+                          {m.sender === "guest" && m === lastGuest ? " · Sent ✓" : ""}
+                        </>
+                      )}
+                    </small>
+                  ) : null}
+                </div>
+              </Fragment>
+            );
+          })}
+
+          {awaitingReply && (hasEmail || skipContact || chat?.noContact) ? (
+            <p className="chat-note">
+              {hosts} will answer here. You can close this window{hasEmail ? ": we’ll also email you the reply" : " and come back later"}.
+            </p>
+          ) : null}
+
+          {chat && !hasEmail && !skipContact && !chat.noContact ? (
+            <form className="chat-card" onSubmit={saveContact}>
+              <p>
+                <b>Got it, thanks!</b> In case you leave the page, where can we send the reply?
+              </p>
+              <input
+                aria-label="Your name"
+                placeholder="Your name"
+                autoComplete="name"
+                value={contact.name}
+                onChange={(e) => setContact({ ...contact, name: e.target.value })}
+                maxLength={80}
               />
-              <button type="submit" disabled={sending || !text.trim()} aria-label="Send">
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                  <path d="M4 12 20 4l-6 16-2.5-6.5z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                </svg>
+              <input
+                aria-label="Your email"
+                placeholder="Email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                value={contact.email}
+                onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                maxLength={160}
+              />
+              {contactState === "error" ? <small className="chat-error">That email couldn’t be saved. Check it and try again.</small> : null}
+              <div className="chat-card-actions">
+                <button
+                  type="button"
+                  className="is-quiet"
+                  onClick={() => {
+                    setSkipContact(true);
+                    const next = { ...chat, noContact: true };
+                    save(next);
+                    setChat(next);
+                  }}
+                >
+                  Not now
+                </button>
+                <button type="submit" disabled={contactState === "saving"}>
+                  {contactState === "saving" ? "Saving…" : "Save"}
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </div>
+
+        {showSuggestions ? (
+          <div className="chat-chips" role="group" aria-label="Quick questions">
+            {SUGGESTIONS[property ?? "home"].map((s) => (
+              <button key={s} type="button" onClick={() => send(s)}>
+                {s}
               </button>
-            </div>
-            <small className="chat-fine">
-              By chatting you agree we keep these messages to answer you. <a href="/privacy">Privacy</a>
-            </small>
-          </form>
-        </section>
-      ) : null}
+            ))}
+          </div>
+        ) : null}
+
+        <form className="chat-compose" onSubmit={submit}>
+          <textarea
+            ref={inputRef}
+            rows={1}
+            placeholder="Write a message…"
+            aria-label="Your message"
+            value={text}
+            maxLength={MAX}
+            enterKeyHint={mobile ? "enter" : "send"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+          />
+          <button type="submit" disabled={!text.trim()} aria-label="Send">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </form>
+        <small className="chat-fine">
+          We keep these messages to answer you · <a href="/privacy">Privacy</a>
+        </small>
+      </section>
 
       <button
+        ref={fabRef}
         type="button"
         className={`chat-fab${open ? " is-open" : ""}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-label={open ? "Close the chat" : `Chat with ${hosts}${unread ? ` (${unread} new)` : ""}`}
       >
-        {open ? (
-          <span aria-hidden="true" className="chat-fab-x">×</span>
-        ) : (
-          <>
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <path
-                d="M4 5.5h16v10H9l-4.5 4v-4H4z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="chat-fab-label">Chat with us</span>
-          </>
-        )}
+        <svg className="chat-fab-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path
+            d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.1-2.9-.4L5 19.5l1-3.4C4.4 14.8 3.5 13 3.5 11c0-3.9 3.8-7 8.5-7Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <svg className="chat-fab-x" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        <span className="chat-fab-label">Chat with us</span>
         {unread && !open ? <em>{unread}</em> : null}
       </button>
     </>

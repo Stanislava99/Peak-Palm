@@ -239,16 +239,31 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     const scrollY = window.scrollY;
     html.classList.add("chat-locked");
     document.body.style.top = `-${scrollY}px`;
+    // The keyboard shrinks the *visible* part of the screen (the visual viewport), and iOS also slides it.
+    // Keep the chat exactly over what's visible: set top/height (never animated) once per frame, and keep
+    // the newest message in view only if the guest was already at the bottom.
     const vv = window.visualViewport;
+    let frame = 0;
+    let last = "";
     const fit = () => {
-      if (!panelRef.current || !vv) return;
-      panelRef.current.style.height = `${vv.height}px`;
-      panelRef.current.style.transform = `translateY(${vv.offsetTop}px)`;
-      listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+      frame = 0;
+      const panel = panelRef.current;
+      const list = listRef.current;
+      if (!panel || !vv) return;
+      const next = `${Math.round(vv.offsetTop)}:${Math.round(vv.height)}`;
+      if (next === last) return;
+      last = next;
+      const atBottom = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+      panel.style.top = `${Math.round(vv.offsetTop)}px`;
+      panel.style.height = `${Math.round(vv.height)}px`;
+      if (atBottom && list) list.scrollTop = list.scrollHeight;
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(fit);
     };
     fit();
-    vv?.addEventListener("resize", fit);
-    vv?.addEventListener("scroll", fit);
+    vv?.addEventListener("resize", schedule);
+    vv?.addEventListener("scroll", schedule);
     // A history step for the chat, so the phone's Back button closes it instead of leaving the page.
     if (window.location.hash !== "#chat") {
       history.pushState({ chat: true }, "", "#chat");
@@ -261,14 +276,15 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     window.addEventListener("popstate", onBack);
     const panel = panelRef.current;
     return () => {
-      vv?.removeEventListener("resize", fit);
-      vv?.removeEventListener("scroll", fit);
+      if (frame) window.cancelAnimationFrame(frame);
+      vv?.removeEventListener("resize", schedule);
+      vv?.removeEventListener("scroll", schedule);
       window.removeEventListener("popstate", onBack);
       html.classList.remove("chat-locked");
       document.body.style.top = "";
       if (panel) {
         panel.style.height = "";
-        panel.style.transform = "";
+        panel.style.top = "";
       }
       window.scrollTo(0, scrollY);
       if (!pushedRef.current && window.location.hash === "#chat") {

@@ -89,7 +89,8 @@ export async function POST(request: Request) {
   const saved = await addMessage(thread.id, "host", author, text.slice(0, CHAT_MAX * 2));
   await setTelegramId(saved.id, message.message_id).catch(() => {});
   const delivered = await deliverHostReply(thread, saved).catch(() => ({ emailed: false }));
-  await react(chatId, message.message_id, delivered.emailed ? "🕊" : "👍");
+  // No mark while it waits in the chat; 👀 comes when the guest sees it (app/api/chat), 🕊 if it went by email.
+  if (delivered.emailed) await react(chatId, message.message_id, "🕊");
   if (text.length > CHAT_MAX * 2) {
     await replyInChat(chatId, `That message was long, so the guest only got the first ${CHAT_MAX * 2} characters.`, message.message_id, topic);
   }

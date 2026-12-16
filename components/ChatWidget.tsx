@@ -151,7 +151,9 @@ export function ChatWidget({ hosts }: { hosts: string }) {
 
   const poll = useCallback(
     async (current: Saved, after: number) => {
-      const response = await fetch(`/api/chat?id=${encodeURIComponent(current.id)}&after=${after}`, {
+      // While the chat is open and on screen, tell the server what the guest can see (for the 👀 in Telegram).
+      const seen = openRef.current && document.visibilityState === "visible" ? `&seen=${lastIdRef.current}` : "";
+      const response = await fetch(`/api/chat?id=${encodeURIComponent(current.id)}&after=${after}${seen}`, {
         headers: { "x-chat-token": current.token },
         cache: "no-store",
       }).catch(() => null);

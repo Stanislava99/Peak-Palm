@@ -116,8 +116,8 @@ export async function replyInChat(chatId: number | string, text: string, replyTo
   });
 }
 
-/** A small 👍 under the host's message so they know it reached the guest. */
-export async function react(chatId: number | string, messageId: number, emoji = "👍") {
+/** A reaction under a host message: 👀 the guest has seen it, 🕊 it was emailed. */
+export async function react(chatId: number | string, messageId: number, emoji: string) {
   return telegram("setMessageReaction", { chat_id: chatId, message_id: messageId, reaction: [{ type: "emoji", emoji }] });
 }
 

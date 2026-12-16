@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { dbConfigured } from "@/lib/db";
-import { CHAT_MAX, addMessage, countGuestMessages, createThread, getThread, markGuestSeen, messagesAfter, threadForGuest, updateContact } from "@/lib/chat";
+import { CHAT_MAX, addMessage, countGuestMessages, createThread, getThread, markGuestSeen, markRepliesSeen, messagesAfter, threadForGuest, updateContact } from "@/lib/chat";
 import { contactUpdated, forwardGuestMessage } from "@/lib/chat-notify";
 import { isPropertyId } from "@/lib/properties";
 import { NO_STORE, cleanText, clientIp, deny, guard, rateLimit } from "@/lib/security";
+import { react, telegramChatId, telegramConfigured } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,17 @@ export async function GET(request: Request) {
   const after = Math.max(0, Number(url.searchParams.get("after")) || 0);
   const thread = await threadForGuest(id, request.headers.get("x-chat-token") ?? "").catch(() => null);
   if (!thread) return deny("Chat not found.", 404);
-  const [messages] = await Promise.all([messagesAfter(thread.id, after), markGuestSeen(thread.id).catch(() => {})]);
+  // `seen`: the newest message on the guest's screen, sent only while the chat is open. Their replies get 👀 in Telegram.
+  const seen = Math.max(0, Number(url.searchParams.get("seen")) || 0);
+  const [messages] = await Promise.all([
+    messagesAfter(thread.id, after),
+    markGuestSeen(thread.id).catch(() => {}),
+    seen && telegramConfigured()
+      ? markRepliesSeen(thread.id, seen)
+          .then((ids) => Promise.all(ids.map((tg) => react(telegramChatId(), tg, "👀"))))
+          .catch(() => {})
+      : null,
+  ]);
   return NextResponse.json({ messages, hasEmail: Boolean(thread.email) }, { headers: NO_STORE });
 }
 

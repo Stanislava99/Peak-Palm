@@ -106,6 +106,18 @@ export async function addMessage(threadId: string, sender: "guest" | "host", aut
   return toMessage(rows[0]);
 }
 
+/**
+ * Host replies up to `upToId` that the guest now has on screen and that weren't marked yet. Marks them,
+ * once (the update is atomic, so two polls can't both claim one), and returns their Telegram message ids.
+ */
+export async function markRepliesSeen(threadId: string, upToId: number): Promise<number[]> {
+  const rows = await q<{ telegram_id: string }>(
+    "update chat_messages set seen_at = now() where thread_id = $1 and id <= $2 and sender = 'host' and seen_at is null and telegram_id is not null returning telegram_id::text",
+    [threadId, upToId],
+  );
+  return rows.map((r) => Number(r.telegram_id));
+}
+
 export async function setTelegramId(messageId: number, telegramId: number) {
   await q("update chat_messages set telegram_id = $2 where id = $1", [messageId, telegramId]);
 }

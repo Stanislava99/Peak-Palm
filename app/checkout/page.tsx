@@ -7,8 +7,12 @@ import {
   CANCELLATION_INTRO,
   CANCELLATION_POLICY,
   DEPOSIT_LABEL,
+  ENV_TAX_LAW,
+  ENV_TAX_RATES,
+  ENV_TAX_RECEIPT,
   HOST_REPLY,
   HOUSE_RULES,
+  envTax,
   splitPayment,
 } from "@/lib/booking-config";
 import { brand } from "@/lib/brand";
@@ -73,6 +77,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
   const verdict = calendar ? evaluateStay(calendar.days, checkIn, checkOut) : null;
   const quote = priced?.ok ? priced.quote : null;
   const split = quote ? splitPayment(quote.directTotal) : null;
+  const tax = property === "janis" && valid ? envTax(checkIn, checkOut) : null;
 
   let problem: string | null = null;
   if (!valid) problem = "Choose your dates first.";
@@ -160,6 +165,20 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                     ))}
                   </ul>
                 </div>
+                {tax !== null ? (
+                  <div className="checkout-tax">
+                    <h3>Greek environmental tax, paid on arrival</h3>
+                    <p className="checkout-policy-intro">
+                      Under Greek law ({ENV_TAX_LAW}), guests pay an environmental tax on arrival. It is not part of the
+                      online price.
+                    </p>
+                    <ul>
+                      <li>{ENV_TAX_RATES}.</li>
+                      <li>For your dates: {formatMoney(tax)}, paid on arrival.</li>
+                      <li>{ENV_TAX_RECEIPT}</li>
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             </section>
 
@@ -227,6 +246,12 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                   <b>At check-in · {formatMoney(split!.balance)}</b>
                   <span>The other {DEPOSIT_LABEL}, paid on site, on arrival.</span>
                 </li>
+                {tax !== null ? (
+                  <li>
+                    <b>Also on arrival · {formatMoney(tax)}</b>
+                    <span>Greek environmental tax, required by law, not included in the price above.</span>
+                  </li>
+                ) : null}
               </ol>
               <p className="summary-secure">
                 <Icon name="key" size={16} /> Secure payment by Stripe. Card details never touch this site.

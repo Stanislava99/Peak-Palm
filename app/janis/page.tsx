@@ -96,6 +96,11 @@ function faqs(discountLabel: string): FaqItem[] {
         "Self check-in with a lockbox on the door, so your group can arrive without waiting for a handover. Quiet hours are 11:00 pm to 8:00 am.",
     },
     {
+      question: "Is there a tourist tax?",
+      answer:
+        "Yes. Greek law requires an environmental tax, paid on arrival and not included in the booking price: €8.00 per night from April to October and €2.00 per night from November to March. You get an official receipt; please keep it during your stay, as the authorities may ask to see it.",
+    },
+    {
       question: "Is it cheaper to book directly?",
       answer: `Yes. Booking on this website is ${discountLabel} below the booking platforms for the same dates. You pay a 50% deposit online and the rest on arrival.`,
     },

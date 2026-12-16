@@ -1,4 +1,4 @@
-import { BALANCE_WHEN, CANCEL_HOURS, HOST_REPLY, HOUSE_RULES, cancellationRefund } from "./booking-config";
+import { BALANCE_WHEN, CANCEL_HOURS, ENV_TAX_LAW, ENV_TAX_RATES, ENV_TAX_RECEIPT, HOST_REPLY, HOUSE_RULES, cancellationRefund, envTax } from "./booking-config";
 import { canStillCancel, cancelDeadline, cancelUrl, formatDeadline } from "./cancellation";
 import type { Booking } from "./bookings";
 import { brand } from "./brand";
@@ -232,6 +232,10 @@ The remaining ${formatMoney(b.balance)} is paid ${BALANCE_WHEN}.${cancel.text}`,
 export function guestConfirmed(b: Booking) {
   const cancel = cancelBlock(b);
   const rules = HOUSE_RULES[b.property].map((r) => `<li style="margin:0 0 6px">${esc(r)}</li>`).join("");
+  const tax =
+    b.property === "janis"
+      ? `Greek environmental tax: under Greek law (${ENV_TAX_LAW}), guests pay an environmental tax on arrival, ${ENV_TAX_RATES}. For your dates that is ${formatMoney(envTax(b.checkIn, b.checkOut))}, paid on arrival and not included in the price above. ${ENV_TAX_RECEIPT}`
+      : "";
   return {
     subject: `Booking confirmed · ${HOUSE_NAMES[b.property]} · ${formatLong(b.checkIn)}`,
     html: layout(
@@ -239,10 +243,11 @@ export function guestConfirmed(b: Booking) {
       p(`Great news, ${esc(b.name.split(" ")[0])}! ${esc(brand.host)} has confirmed your stay. Your deposit of <b>${formatMoney(b.deposit)}</b> is already paid.`) +
         rows([...stayRows(b), ["Address", esc(HOUSE_PLACES[b.property])], ...moneyRows(b, "deposit-paid")]) +
         p(`The remaining <b>${formatMoney(b.balance)}</b> is paid <b>${BALANCE_WHEN}</b>. Please have it ready in euros when you arrive. Your booking confirmation is attached as a PDF.`) +
+        (tax ? p(esc(tax)) : "") +
         `<p style="margin:16px 0 6px;font-weight:600">House rules</p><ul style="margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.5">${rules}</ul>` +
         cancel.html,
     ),
-    text: `Your booking is confirmed!\n${textStay(b)}\nAddress: ${HOUSE_PLACES[b.property]}\nThe remaining ${formatMoney(b.balance)} is paid ${BALANCE_WHEN}. Confirmation PDF attached.${cancel.text}`,
+    text: `Your booking is confirmed!\n${textStay(b)}\nAddress: ${HOUSE_PLACES[b.property]}\nThe remaining ${formatMoney(b.balance)} is paid ${BALANCE_WHEN}. Confirmation PDF attached.${tax ? `\n\n${tax}` : ""}${cancel.text}`,
   };
 }
 

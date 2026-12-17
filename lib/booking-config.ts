@@ -1,4 +1,5 @@
 import type { PropertyId } from "./properties";
+import { eachNight } from "./stay";
 
 /** Share of the direct price paid at checkout. */
 export const DEPOSIT_RATE = 0.5;
@@ -59,6 +60,19 @@ export const HOUSE_RULES: Record<PropertyId, string[]> = {
     "Barbecues are not allowed. The house is reserved for your group only.",
   ],
 };
+
+/** Greek environmental (guest) tax at Jani’s Beach House: paid on arrival, not part of the online price. */
+export const ENV_TAX_LAW = "Α.1217/29.12.2023 & Α.1202/27.12.2024 – ΦΕΚ Β' 7301/31.12.2024";
+export const ENV_TAX_RATES = "€8.00 per night per unit from April to October, €2.00 per night per unit from November to March";
+export const ENV_TAX_RECEIPT = "You get an official payment receipt. Please keep it during your stay, as the authorities may ask to see it.";
+
+/** The tax for a stay at Jani’s: €8 a night April–October, €2 a night November–March (one unit). */
+export function envTax(checkIn: string, checkOut: string) {
+  return eachNight(checkIn, checkOut).reduce((sum, night) => {
+    const month = Number(night.slice(5, 7));
+    return sum + (month >= 4 && month <= 10 ? 8 : 2);
+  }, 0);
+}
 
 /** The optional, unticked offers box at checkout (also quoted in the privacy notice). */
 export const OFFERS_LINE =

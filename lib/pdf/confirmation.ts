@@ -1,6 +1,6 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { CANCELLATION_POLICY, HOUSE_RULES } from "../booking-config";
+import { CANCELLATION_POLICY, HOUSE_RULES, envTax } from "../booking-config";
 import type { Booking } from "../bookings";
 import { brand } from "../brand";
 import { formatMoney } from "../pricing";
@@ -103,7 +103,15 @@ export async function confirmationPdf(b: Booking, state: ConfirmationState, paid
   drawSpaced(page, "HOUSE RULES", M + colW + 20, y, bold, 8.5, GOLD, 1.4);
   y -= 14;
   const left = bullets(page, M, y, colW, CANCELLATION_POLICY, regular);
-  const right = bullets(page, M + colW + 20, y, colW, HOUSE_RULES[b.property], regular);
+  const rules =
+    b.property === "janis"
+      ? [
+          ...HOUSE_RULES.janis,
+          // Law reference left out: the embedded font may not carry Greek letters.
+          `Greek environmental tax, paid on arrival, not included above: ${formatMoney(envTax(b.checkIn, b.checkOut))} (€8/night Apr–Oct, €2/night Nov–Mar). Keep the official receipt during your stay.`,
+        ]
+      : HOUSE_RULES[b.property];
+  const right = bullets(page, M + colW + 20, y, colW, rules, regular);
   y = Math.min(left, right);
 
   // Footer

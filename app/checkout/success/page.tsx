@@ -130,7 +130,7 @@ export default async function SuccessPage({ searchParams }: { searchParams: Prom
           </div>
         )}
       </main>
-      <Footer />
+      <Footer hideAirbnb />
     </div>
   );
 }

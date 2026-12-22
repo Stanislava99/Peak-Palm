@@ -107,7 +107,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
           <h1>Book {house.name}</h1>
           <p>
             {quote?.savings
-              ? `You’re booking direct with the host, ${discountLabel(quote.discountPct)} below ${quote.source === "price-list" ? "Airbnb prices" : "booking platforms"}.`
+              ? `You’re booking direct with the host, ${discountLabel(quote.discountPct)} below booking-platform prices.`
               : "You’re booking direct with the host."}
           </p>
         </div>
@@ -195,7 +195,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
               <div className="summary-price">
                 {quote!.airbnbTotal !== null ? (
                   <div className="price-row airbnb">
-                    <span>{quote!.source === "price-list" ? "Same dates at Airbnb prices" : "Same dates on booking platforms"}</span>
+                    <span>Same dates on booking platforms</span>
                     <s>{formatMoney(quote!.airbnbTotal)}</s>
                   </div>
                 ) : null}
@@ -236,7 +236,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
           </div>
         )}
       </main>
-      <Footer />
+      <Footer hideAirbnb />
     </div>
   );
 }

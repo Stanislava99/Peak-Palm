@@ -1661,6 +1661,14 @@ body, h1, h2, h3, strong, dd { font-variant-numeric: lining-nums; }
 .checkout-fine { margin: -6px 0 0; font-size: 0.82rem; color: var(--muted); text-align: center; }
 .checkout-policies { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 24px 28px; border-radius: 24px; background: var(--paper-2); }
 .checkout-policies h3 { font-size: 1.3rem; margin-bottom: 8px; }
+.checkout-tax { display: grid; grid-template-columns: auto 1fr; gap: 16px; padding: 20px 22px; border-radius: 20px; background: #f7ecd6; border: 1px solid var(--gold); border-left: 6px solid var(--clay); }
+.checkout-tax-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--clay); color: var(--white); }
+.checkout-tax h3 { font-size: 1.35rem; margin-bottom: 6px; color: var(--clay); }
+.checkout-tax p { margin: 0 0 8px; font-size: 0.92rem; color: var(--ink); }
+.checkout-tax ul { margin: 0; padding-left: 18px; font-size: 0.9rem; color: var(--ink); display: grid; gap: 4px; }
+.summary-schedule li.is-tax { margin-left: -10px; padding: 10px 12px 10px 34px; border-radius: 12px; background: #f7ecd6; color: var(--ink); }
+.summary-schedule li.is-tax::before { left: 14px; top: 16px; border-color: var(--clay); background: var(--clay); }
+.summary-schedule li.is-tax b { color: var(--clay); }
 .checkout-policy-intro { margin: 0 0 8px; color: var(--ink); font-size: 0.9rem; }
 .checkout-policies ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; display: grid; gap: 6px; }
 .checkout-side { position: sticky; top: 130px; min-width: 0; border-radius: 24px; border: 1px solid var(--line); background: var(--white); box-shadow: var(--shadow); }

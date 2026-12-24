@@ -8,9 +8,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy notice",
   description: "How Sea & Ski Villas handles your personal details when you book, ask a question or leave a review.",
+  alternates: { canonical: "/privacy" },
 };
 
-const UPDATED = "9 November 2026";
+const UPDATED = "13 December 2026";
 
 /**
  * Privacy notice (GDPR art. 13). Keep it in step with what the site actually does:
@@ -69,6 +70,11 @@ export default function PrivacyPage() {
                 <td>To answer you (steps before a contract, or our legitimate interest in replying)</td>
               </tr>
               <tr>
+                <td>You write in the chat on the website</td>
+                <td>Your messages, and your name and email if you give them</td>
+                <td>To answer you (steps before a contract, or our legitimate interest in replying)</td>
+              </tr>
+              <tr>
                 <td>You review your stay</td>
                 <td>Your first name, rating, text and the month you stayed</td>
                 <td>To show reviews to future guests, only after we approve them (your consent when you submit it)</td>
@@ -90,7 +96,8 @@ export default function PrivacyPage() {
             opened, where visitors come from, browser, device type and country, and steps such as opening the calendar, starting a
             booking. They use no cookies, don’t store your IP address, and we never send them your name,
             email, phone or booking details, so they can’t tell us who you are (legitimate interest). We don’t use advertising
-            trackers, and the site sets no cookies for visitors. We never sell your details or share them for others’ marketing.
+            trackers, and the site sets no cookies for visitors. If you write in the chat, your browser keeps a small note (in its local storage) so you
+            can see our reply when you come back; clear your browser’s site data to remove it. We never sell your details or share them for others’ marketing.
           </p>
         </section>
 
@@ -101,6 +108,7 @@ export default function PrivacyPage() {
             <li>Vercel, which hosts the website and gives us anonymous visit statistics, and Neon, which hosts our booking database.</li>
             <li>Umami, which gives us anonymous visit statistics (no cookies, no IP addresses stored).</li>
             <li>Our email provider, to send booking emails and replies.</li>
+            <li>Telegram, the messaging app we use to read and answer chat messages from the website.</li>
             <li>OpenStreetMap, which shows the map on the house pages (your browser loads it from them).</li>
             <li>Our accountant and public authorities, when the law requires it (for example tax and guest registration).</li>
           </ul>
@@ -116,6 +124,7 @@ export default function PrivacyPage() {
             <li>Bookings and payment records: for as long as tax and accounting law requires us to keep them.</li>
             <li>Checkouts that were started but never paid: deleted after 30 days.</li>
             <li>Questions sent from the website: deleted after 2 years.</li>
+            <li>Chat conversations: deleted 2 years after the last message.</li>
             <li>Your agreement to receive offers: until you unsubscribe. After that we only keep a note that you unsubscribed, so we don’t email you again.</li>
             <li>Reviews: while they are on the website, or until you ask us to remove them.</li>
             <li>IP addresses used against spam and fraud: deleted after 2 days.</li>

@@ -7,8 +7,12 @@ import {
   CANCELLATION_INTRO,
   CANCELLATION_POLICY,
   DEPOSIT_LABEL,
+  ENV_TAX_LAW,
+  ENV_TAX_RATES,
+  ENV_TAX_RECEIPT,
   HOST_REPLY,
   HOUSE_RULES,
+  envTax,
   splitPayment,
 } from "@/lib/booking-config";
 import { brand } from "@/lib/brand";
@@ -73,6 +77,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
   const verdict = calendar ? evaluateStay(calendar.days, checkIn, checkOut) : null;
   const quote = priced?.ok ? priced.quote : null;
   const split = quote ? splitPayment(quote.directTotal) : null;
+  const tax = property === "janis" && valid ? envTax(checkIn, checkOut) : null;
 
   let problem: string | null = null;
   if (!valid) problem = "Choose your dates first.";
@@ -107,7 +112,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
           <h1>Book {house.name}</h1>
           <p>
             {quote?.savings
-              ? `You’re booking direct with the host, ${discountLabel(quote.discountPct)} below ${quote.source === "price-list" ? "Airbnb prices" : "booking platforms"}.`
+              ? `You’re booking direct with the host, ${discountLabel(quote.discountPct)} below booking-platform prices.`
               : "You’re booking direct with the host."}
           </p>
         </div>
@@ -129,19 +134,39 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
             </a>
           </div>
         ) : (
-          <div className="checkout-layout">
-            <section className="checkout-main" aria-label="Your details">
-              <CheckoutForm
-                property={property}
-                checkIn={checkIn}
-                checkOut={checkOut}
-                guests={guests}
-                deposit={split!.deposit}
-                total={quote?.directTotal}
-                paymentsOn={paymentsEnabled(property)}
-                houseName={house.name}
-                cancelled={one(params.cancelled) === "1"}
-              />
+          <CheckoutForm
+            property={property}
+            checkIn={checkIn}
+            checkOut={checkOut}
+            guests={guests}
+            deposit={split!.deposit}
+            total={quote?.directTotal}
+            paymentsOn={paymentsEnabled(property)}
+            houseName={house.name}
+            cancelled={one(params.cancelled) === "1"}
+            policies={
+              <>
+              {tax !== null ? (
+                <div className="checkout-tax" role="note">
+                  <span className="checkout-tax-icon" aria-hidden="true">
+                    <Icon name="tag" size={22} />
+                  </span>
+                  <div>
+                    <h3>Greek environmental tax: {formatMoney(tax)} to pay on arrival</h3>
+                    <p>
+                      Under Greek law ({ENV_TAX_LAW}), guests pay an environmental tax on arrival. It is{" "}
+                      <b>not part of the online price</b>.
+                    </p>
+                    <ul>
+                      <li>{ENV_TAX_RATES}.</li>
+                      <li>
+                        For your dates: <b>{formatMoney(tax)}</b>, paid on arrival.
+                      </li>
+                      <li>{ENV_TAX_RECEIPT}</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : null}
               <div className="checkout-policies">
                 <div>
                   <h3>Cancellation</h3>
@@ -161,9 +186,10 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                   </ul>
                 </div>
               </div>
-            </section>
-
-            <aside className="checkout-summary" aria-label="Your stay">
+              </>
+            }
+            summary={
+              <>
               <div className="summary-house">
                 <span className="summary-photo">
                   <Image src={house.photo} alt={house.alt} fill sizes="120px" />
@@ -195,7 +221,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
               <div className="summary-price">
                 {quote!.airbnbTotal !== null ? (
                   <div className="price-row airbnb">
-                    <span>{quote!.source === "price-list" ? "Same dates at Airbnb prices" : "Same dates on booking platforms"}</span>
+                    <span>Same dates on booking platforms</span>
                     <s>{formatMoney(quote!.airbnbTotal)}</s>
                   </div>
                 ) : null}
@@ -227,13 +253,17 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                   <b>At check-in · {formatMoney(split!.balance)}</b>
                   <span>The other {DEPOSIT_LABEL}, paid on site, on arrival.</span>
                 </li>
+                {tax !== null ? (
+                  <li className="is-tax">
+                    <b>Also on arrival · {formatMoney(tax)}</b>
+                    <span>Greek environmental tax, required by law, not included in the price above.</span>
+                  </li>
+                ) : null}
               </ol>
-              <p className="summary-secure">
-                <Icon name="key" size={16} /> Secure payment by Stripe. Card details never touch this site.
-                {isTestMode() ? " (Test mode: use card 4242 4242 4242 4242.)" : ""}
-              </p>
-            </aside>
-          </div>
+              {isTestMode() ? <p className="summary-secure">Test mode: use card 4242 4242 4242 4242.</p> : null}
+              </>
+            }
+          />
         )}
       </main>
       <Footer />

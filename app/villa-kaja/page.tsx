@@ -1,5 +1,6 @@
 import { Availability } from "@/components/Availability";
 import { MeetHosts } from "@/components/MeetHosts";
+import { RentalTeaser } from "@/components/RentalTeaser";
 import { Gallery } from "@/components/Gallery";
 import { GuestScore, Stars } from "@/components/GuestScore";
 import { Faq, type FaqItem } from "@/components/Faq";
@@ -7,6 +8,7 @@ import { Footer } from "@/components/Footer";
 import { GroupsBand, type GroupType } from "@/components/GroupsBand";
 import { Header } from "@/components/Header";
 import { Icon, type IconName } from "@/components/Icons";
+import { OfficialSite } from "@/components/OfficialSite";
 import { photos, rooms } from "@/lib/photos";
 import { getProperty } from "@/lib/properties";
 import { fetchAirbnbReviews } from "@/lib/reviews";
@@ -17,20 +19,20 @@ import { houseDiscounts } from "@/lib/price-list";
 import { discountLabel } from "@/lib/price-math";
 import { paymentsEnabled } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site";
+import { officialSchema } from "@/lib/official";
 import Image from "next/image";
 
 export const revalidate = 1800;
 
 const house = getProperty("kaja");
-const AIRBNB_URL = house.airbnbUrl;
 
 const description =
-  "Private holiday house in Bansko, Bulgaria, for groups of up to 15 guests. Five bedrooms, each with a bathroom, a private sauna, ski storage, parking, and about a five-minute walk to the gondola.";
+  "Official website of Villa Kaja, Bansko: a private chalet for up to 15 guests with five en-suite bedrooms and a sauna, about 200 metres from the gondola.";
 
-const title = "Villa Kaja Bansko — group chalet for 15 near the gondola";
+const title = "Villa Kaja Bansko — group chalet for 15, 200 m from the gondola";
 
 export const metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: "/villa-kaja" },
   openGraph: {
@@ -45,7 +47,7 @@ const facts = [
   { value: String(house.maxGuests), label: "Guests" },
   { value: "5", label: "Bedrooms" },
   { value: "5.5", label: "Bathrooms" },
-  { value: "5 min", label: "To the gondola" },
+  { value: "200 m", label: "To the gondola" },
 ];
 
 const amenities: Array<[IconName, string, string]> = [
@@ -58,7 +60,7 @@ const amenities: Array<[IconName, string, string]> = [
 ];
 
 const groupTypes: GroupType[] = [
-  ["ski", "Ski groups", "The gondola is about five minutes on foot. Skis go on the rack by the door, and the day ends in the sauna."],
+  ["ski", "Ski groups", "The gondola is about 200 metres away. Skis go on the rack by the door, and the day ends in the sauna."],
   ["bed", "Families", "Five bedrooms, each with its own bathroom, a kitchen for everyone's meals, and a quiet residential street."],
   ["kitchen", "Friends together", "One house instead of several hotel rooms, and one dining table that seats the whole group."],
 ];
@@ -73,7 +75,7 @@ function faqs(discountLabel: string): FaqItem[] {
     {
       question: "Is Villa Kaja close to the gondola?",
       answer:
-        "Yes. The gondola lift is about a five-minute walk from the house, so you can leave the car parked for the whole week. Restaurants and the centre of Bansko are also within walking distance.",
+        "Yes. The gondola lift is about 200 metres from the house, a few minutes on foot, so you can leave the car parked for the whole week. Restaurants and the centre of Bansko are also within walking distance.",
     },
     {
       question: "Is the house good for a ski group or a big family?",
@@ -123,7 +125,7 @@ export default async function VillaKajaPage() {
   ]);
   return (
     <>
-      <Header discount={discount} house="Villa Kaja" sibling={{ href: "/janis", label: "Sea · Greece" }} />
+      <Header discount={discount} house="Villa Kaja" sibling={{ href: "/janis", label: "Sea · Greece" }} skiRental />
       <main id="top">
         <section className="hero">
           <Image src="/photos/01-exterior.jpg" alt="Villa Kaja, a white and stone chalet with a balcony, on a cobbled street in Bansko" fill priority sizes="100vw" />
@@ -131,13 +133,13 @@ export default async function VillaKajaPage() {
           <div className="hero-copy">
             <p className="eyebrow light">Ski · Bansko · Sveti Ivan Rilski 18</p>
             <h1 className="hero-title">Villa Kaja</h1>
-            <p className="hero-sub">A private chalet, five minutes from the gondola.</p>
+            <p className="hero-sub">A private chalet, 200 metres from the gondola.</p>
             <p className="lede">
               Villa Kaja is booked as a whole house for families and groups of friends. Walk to the lifts in the
               morning and come back to your own sauna, kitchen, and living room.
             </p>
             <div className="rating-row">
-              <a className="rating-pill" href={AIRBNB_URL} target="_blank" rel="noreferrer">
+              <a className="rating-pill" href="#reviews">
                 <Stars score={rating.score} size={15} />
                 <strong>{rating.score.toFixed(2)}</strong>
                 <em>{rating.count} guest reviews</em>
@@ -198,7 +200,6 @@ export default async function VillaKajaPage() {
           defaultGuests={house.defaultGuests}
           kicker={`Whole chalet · up to ${house.maxGuests} guests`}
           finePrint="Check-in after 4:00 pm. Check-out by 11:00 am. The house is reserved for your group only."
-          airbnbUrl={AIRBNB_URL}
           intro={`Pick your dates and guests to see your direct price, ${DIRECT_DISCOUNT_LABEL} below booking platforms. At checkout you pay a 50% deposit (the rest paid on site, on arrival); the host then confirms your booking by email.`}
           initialDays={firstMonths(calendar.days)}
           initialError={calendar.error}
@@ -206,13 +207,14 @@ export default async function VillaKajaPage() {
           paymentsOn={paymentsEnabled("kaja")}
         />
 
+        <RentalTeaser />
+
         <GuestScore
           score={rating.score}
           live={rating.live}
           reviews={reviews}
           superhost
           count={rating.count}
-          airbnbUrl={AIRBNB_URL}
           categories={categories.map(([key, label]) => ({ label, score: rating.categories[key] }))}
         />
 
@@ -234,24 +236,27 @@ export default async function VillaKajaPage() {
 
         <GroupsBand
           maxGuests={house.maxGuests}
-          intro="Four double or triple bedrooms and an apartment for four, all under one roof, about five minutes on foot from the gondola."
+          intro="Four double or triple bedrooms and an apartment for four, all under one roof, about 200 metres from the gondola."
           types={groupTypes}
         />
 
         <MeetHosts property="kaja" house="Villa Kaja" reviewCount={rating.count} communication={rating.categories.communication} />
 
-        <Faq items={faqs(DIRECT_DISCOUNT_LABEL)} />
+        <Faq
+          items={faqs(DIRECT_DISCOUNT_LABEL)}
+          summary={`Villa Kaja is a private holiday chalet in Bansko, Bulgaria, rented as a whole house to one group of up to ${house.maxGuests} guests, with five en-suite bedrooms, a private sauna, and the gondola about 200 metres away.`}
+        />
 
         <section id="location" className="section location">
           <div>
             <p className="eyebrow">Location</p>
             <h2>18 Sveti Ivan Rilski Street, Bansko</h2>
             <p>
-              About a five-minute walk to the gondola, with the ski area, restaurants, and the rest of town close
+              About 200 metres from the gondola, with the ski area, restaurants, and the rest of town close
               enough to skip a taxi. Sofia airport is roughly a two-and-a-half-hour drive.
             </p>
             <ul className="nearby">
-              <li>Gondola lift · about 5 minutes on foot</li>
+              <li>Gondola lift · about 200 m on foot</li>
               <li>Bansko ski area · a short walk</li>
               <li>Town restaurants and bars · nearby</li>
               <li>Quiet hours overnight on a residential street</li>
@@ -261,18 +266,11 @@ export default async function VillaKajaPage() {
                 Registered tourist accommodation · {house.registration.label} {house.registration.number}
               </p>
             ) : null}
-            <a
-              className="text-link"
-              href="https://www.google.com/maps/search/?api=1&query=18+Sveti+Ivan+Rilski+Street+Bansko"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open in Google Maps
-            </a>
+            <OfficialSite property="kaja" />
           </div>
           <iframe
             title="Map of Villa Kaja in Bansko"
-            src="https://www.openstreetmap.org/export/embed.html?bbox=23.470%2C41.823%2C23.492%2C41.835&layer=mapnik&marker=41.8289%2C23.4803"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=23.470%2C41.823%2C23.492%2C41.835&layer=mapnik&marker=41.82893%2C23.48080"
           />
         </section>
       </main>
@@ -286,19 +284,10 @@ export default async function VillaKajaPage() {
             identifier: "villa-kaja",
             name: "Villa Kaja",
             alternateName: ["Villa Kaja Bansko", "Vila Kaja", "Вила Кая", "Вила Кая Банско"],
-            sameAs: [house.airbnbUrl, house.bookingUrl].filter(Boolean),
+            ...officialSchema("kaja"),
             url: `${getSiteUrl()}/villa-kaja`,
             image: photos.map((p) => `${getSiteUrl()}${p.src}`),
-            description: `Private holiday chalet in Bansko for groups of up to ${house.maxGuests} guests, with five bedrooms, a private sauna, and the gondola about five minutes on foot.`,
-            address: {
-              "@type": "PostalAddress",
-              streetAddress: "18 Sveti Ivan Rilski Street",
-              addressLocality: "Bansko",
-              addressCountry: "BG",
-            },
-            geo: { "@type": "GeoCoordinates", latitude: 41.8289, longitude: 23.4803 },
-            latitude: 41.8289,
-            longitude: 23.4803,
+            description: `Private holiday chalet in Bansko for groups of up to ${house.maxGuests} guests, with five bedrooms, a private sauna, and the gondola about 200 metres away.`,
             containsPlace: {
               "@type": "Accommodation",
               additionalType: "EntirePlace",
@@ -307,12 +296,6 @@ export default async function VillaKajaPage() {
               numberOfFullBathrooms: 5,
               numberOfPartialBathrooms: 1,
               occupancy: { "@type": "QuantitativeValue", value: house.maxGuests },
-            },
-            aggregateRating: {
-              "@type": "AggregateRating",
-              ratingValue: rating.score,
-              reviewCount: rating.count,
-              bestRating: 5,
             },
           }),
         }}

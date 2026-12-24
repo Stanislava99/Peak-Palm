@@ -44,7 +44,6 @@ export function GuestScore({
   score,
   count,
   categories,
-  airbnbUrl,
   superhost = false,
   live = false,
   reviews = [],
@@ -52,7 +51,6 @@ export function GuestScore({
   score: number;
   count: number;
   categories: Category[];
-  airbnbUrl: string;
   superhost?: boolean;
   live?: boolean;
   reviews?: Review[];
@@ -91,14 +89,10 @@ export function GuestScore({
           From {count} guest reviews.
           {best ? ` Highest marks for ${best.label.toLowerCase()}.` : ""}
         </p>
-        {withReviews ? cats : (
-          <a className="rating-link" href={airbnbUrl} target="_blank" rel="noreferrer">
-            Read the reviews on Airbnb <Icon name="arrow" size={16} />
-          </a>
-        )}
+        {withReviews ? cats : null}
       </div>
 
-      {withReviews ? <ReviewDeck reviews={reviews} airbnbUrl={airbnbUrl} /> : cats}
+      {withReviews ? <ReviewDeck reviews={reviews} /> : cats}
     </section>
   );
 }

@@ -24,6 +24,8 @@ export type TrackEvent =
   | "Booking request sent"
   | "Booking paid"
   | "Question sent"
+  | "Chat started"
+  | "Rental reservation sent"
   | "Choose dates click"
   | "Airbnb click"
   | "Booking.com click"

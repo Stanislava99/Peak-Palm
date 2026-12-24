@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     days = calendar.days;
     sources = calendar.sources;
   } catch {
-    error = "Airbnb’s calendar did not respond. Open the listing to check those dates.";
+    error = "The calendar did not load. Ask us about those dates and we’ll reply quickly.";
     booking = await fetchBookingListing(property);
   }
   const rating = await fetchAirbnbRating(property);

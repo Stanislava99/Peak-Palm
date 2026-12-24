@@ -1,4 +1,4 @@
-import { BALANCE_WHEN, CANCEL_HOURS, HOST_REPLY, HOUSE_RULES, cancellationRefund } from "./booking-config";
+import { BALANCE_WHEN, CANCEL_HOURS, ENV_TAX_LAW, ENV_TAX_RATES, ENV_TAX_RECEIPT, HOST_REPLY, HOUSE_RULES, cancellationRefund, envTax } from "./booking-config";
 import { canStillCancel, cancelDeadline, cancelUrl, formatDeadline } from "./cancellation";
 import type { Booking } from "./bookings";
 import { brand } from "./brand";
@@ -6,6 +6,8 @@ import { formatMoney } from "./pricing";
 import { contactEmail, isTestSite } from "./site-config";
 import { getSiteUrl } from "./site";
 import { formatLong, nightsBetween } from "./stay";
+import { priceLines } from "./rentals";
+import type { RentalReservation } from "./pdf/rental";
 
 export const HOUSE_NAMES = { kaja: "Villa Kaja", janis: "Jani’s Beach House" } as const;
 const HOUSE_PLACES = { kaja: "18 Sveti Ivan Rilski Street, Bansko, Bulgaria", janis: "Neoi Epivates, Thermaikos, Greece" } as const;
@@ -133,7 +135,44 @@ export function adminMessage(kind: "question" | "request", data: Record<string, 
   };
 }
 
+/** A guest wrote in the website chat (used when Telegram isn't set up, or didn't answer). */
+export function adminChatMessage(data: { house: string; name: string; email: string; message: string; page: string }) {
+  const title = "New chat message from the website";
+  const reply = `${getSiteUrl()}/admin?view=inbox`;
+  return {
+    subject: `${title} · ${data.house} · ${data.name || "Guest"}`,
+    html: layout(
+      title,
+      rows([
+        ["House", esc(data.house)],
+        ["Name", esc(data.name || "Not given")],
+        ["Email", esc(data.email || "Not given")],
+        ["Page", esc(data.page)],
+        ["Message", esc(data.message).replace(/\n/g, "<br>")],
+      ]) + button(reply, "Reply in the admin"),
+    ),
+    text: `${title}\nHouse: ${data.house}\nName: ${data.name || "Not given"}\nEmail: ${data.email || "Not given"}\nPage: ${data.page}\n\n${data.message}\n\nReply in the admin: ${reply}`,
+  };
+}
+
 /* ── Guest emails ── */
+
+/** The host answered in the website chat while the guest had left the page. */
+export function guestChatReply(data: { firstName: string; author: string; message: string; link: string }) {
+  const hello = data.firstName ? `Hi ${data.firstName},` : "Hello,";
+  return {
+    subject: `${data.author} replied to your message · ${brand.name}`,
+    html: layout(
+      `${data.author} replied`,
+      p(esc(hello)) +
+        p(`${esc(data.author)} answered your message on our website:`) +
+        `<blockquote style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #c8a46d;background:#f5efe3;border-radius:6px;font-size:15px;line-height:1.55">${esc(data.message).replace(/\n/g, "<br>")}</blockquote>` +
+        p("You can carry on the conversation in the chat on the website, or simply reply to this email.") +
+        button(data.link, "Open the chat"),
+    ),
+    text: `${hello}\n\n${data.author} answered your message on our website:\n\n${data.message}\n\nCarry on in the chat: ${data.link}\nOr simply reply to this email.`,
+  };
+}
 
 export function guestRequestReceived(b: Booking) {
   return {
@@ -193,6 +232,10 @@ The remaining ${formatMoney(b.balance)} is paid ${BALANCE_WHEN}.${cancel.text}`,
 export function guestConfirmed(b: Booking) {
   const cancel = cancelBlock(b);
   const rules = HOUSE_RULES[b.property].map((r) => `<li style="margin:0 0 6px">${esc(r)}</li>`).join("");
+  const tax =
+    b.property === "janis"
+      ? `Greek environmental tax: under Greek law (${ENV_TAX_LAW}), guests pay an environmental tax on arrival, ${ENV_TAX_RATES}. For your dates that is ${formatMoney(envTax(b.checkIn, b.checkOut))}, paid on arrival and not included in the price above. ${ENV_TAX_RECEIPT}`
+      : "";
   return {
     subject: `Booking confirmed · ${HOUSE_NAMES[b.property]} · ${formatLong(b.checkIn)}`,
     html: layout(
@@ -200,10 +243,11 @@ export function guestConfirmed(b: Booking) {
       p(`Great news, ${esc(b.name.split(" ")[0])}! ${esc(brand.host)} has confirmed your stay. Your deposit of <b>${formatMoney(b.deposit)}</b> is already paid.`) +
         rows([...stayRows(b), ["Address", esc(HOUSE_PLACES[b.property])], ...moneyRows(b, "deposit-paid")]) +
         p(`The remaining <b>${formatMoney(b.balance)}</b> is paid <b>${BALANCE_WHEN}</b>. Please have it ready in euros when you arrive. Your booking confirmation is attached as a PDF.`) +
+        (tax ? p(esc(tax)) : "") +
         `<p style="margin:16px 0 6px;font-weight:600">House rules</p><ul style="margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.5">${rules}</ul>` +
         cancel.html,
     ),
-    text: `Your booking is confirmed!\n${textStay(b)}\nAddress: ${HOUSE_PLACES[b.property]}\nThe remaining ${formatMoney(b.balance)} is paid ${BALANCE_WHEN}. Confirmation PDF attached.${cancel.text}`,
+    text: `Your booking is confirmed!\n${textStay(b)}\nAddress: ${HOUSE_PLACES[b.property]}\nThe remaining ${formatMoney(b.balance)} is paid ${BALANCE_WHEN}. Confirmation PDF attached.${tax ? `\n\n${tax}` : ""}${cancel.text}`,
   };
 }
 
@@ -325,5 +369,59 @@ export function adminNewReview(b: Booking, review: { name: string; rating: numbe
         button(`${getSiteUrl()}/admin#reviews`, "Publish on the admin page"),
     ),
     text: `New ${review.rating}-star review from ${review.name} (${HOUSE_NAMES[b.property]}, ${b.ref}):\n\n${review.text}\n\nPublish it: ${getSiteUrl()}/admin#reviews`,
+  };
+}
+
+/* ── Ski equipment & ski school reservations (no payment; Frosina passes them to the shop) ── */
+
+function rentalRows(r: RentalReservation): Row[] {
+  const { lines, total, someOnRequest } = priceLines(r.lines);
+  return [
+    ...lines.map(
+      (l): Row => [
+        `${formatLong(l.from)}`,
+        `<b>${esc(l.title)}</b><br><span style="color:#5d6b78">${esc(l.detail)}</span> · ${l.price === null ? "price on request" : l.price === 0 ? "free" : formatMoney(l.price)}`,
+      ],
+    ),
+    ["Estimated total", `<b>${formatMoney(total)}</b>${someOnRequest ? " + lessons on request" : ""} · paid at the shop, nothing paid online`],
+  ];
+}
+
+const rentalText = (r: RentalReservation) => {
+  const { lines, total } = priceLines(r.lines);
+  return `${lines.map((l) => `- ${formatLong(l.from)}: ${l.title}, ${l.detail}, ${l.price === null ? "price on request" : formatMoney(l.price)}`).join("\n")}\nEstimated total: ${formatMoney(total)} (paid at the shop)`;
+};
+
+export function adminRental(r: RentalReservation) {
+  const title = "Ski equipment / ski school reservation";
+  return {
+    subject: `${title} · ${r.name} · ${r.checkIn ? formatLong(r.checkIn) : "Villa Kaja"} · ${r.ref}`,
+    html: layout(
+      title,
+      p(`<b>${esc(r.name)}</b> wants to reserve ski equipment or ski school in Bansko. Nothing has been paid; the PDF is attached for the shop.`) +
+        rows([
+          ["Guest", esc(r.name)],
+          ["Email", `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`],
+          ["Phone", `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`],
+          ...(r.checkIn && r.checkOut ? ([["Stay", `${esc(formatLong(r.checkIn))} – ${esc(formatLong(r.checkOut))}${r.guests ? ` · ${r.guests} guests` : ""}`]] as Row[]) : []),
+          ...(r.bookedVia ? ([["Booked via", esc(r.bookedVia) + (r.bookingRef ? ` · ${esc(r.bookingRef)}` : "")]] as Row[]) : []),
+          ["Reference", `<b>${esc(r.ref)}</b>`],
+          ...(r.note ? ([["Note", esc(r.note)]] as Row[]) : []),
+        ]) +
+        rows(rentalRows(r)),
+    ),
+    text: `${title} ${r.ref}\n${r.name} · ${r.email} · ${r.phone}\nStay: ${r.checkIn ?? "?"} → ${r.checkOut ?? "?"}${r.bookedVia ? ` (booked via ${r.bookedVia}${r.bookingRef ? `, ${r.bookingRef}` : ""})` : ""}\n${rentalText(r)}${r.note ? `\nNote: ${r.note}` : ""}`,
+  };
+}
+
+export function guestRentalAck(r: RentalReservation) {
+  return {
+    subject: `Your ski equipment / ski school reservation · ${r.ref}`,
+    html: layout(
+      `Thank you, ${r.name.split(" ")[0]}`,
+      p(`We’ve sent your reservation to ${esc(brand.host)}, who passes it to our partner shop in Bansko and gets back to you about sizes and pick-up. Nothing is paid now: you pay the shop or ski school in Bansko. Your reservation is attached as a PDF.`) +
+        rows(rentalRows(r)),
+    ),
+    text: `Thanks! ${brand.host} has your ski equipment / ski school reservation ${r.ref} and will pass it to the shop. Nothing is paid now.\n${rentalText(r)}`,
   };
 }

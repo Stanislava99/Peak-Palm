@@ -336,7 +336,10 @@ export function ChatWidget({ hosts }: { hosts: string }) {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    // scrollHeight leaves out the border; without it the box is 2px short and shows a scrollbar.
+    const full = el.scrollHeight + el.offsetHeight - el.clientHeight;
+    el.style.height = `${Math.min(full, 128)}px`;
+    el.style.overflowY = full > 128 ? "auto" : "hidden";
   }, [text, open]);
 
   function close() {

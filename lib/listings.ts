@@ -70,8 +70,8 @@ export async function fetchAirbnbRating(id: PropertyId = "kaja"): Promise<Airbnb
   }
 }
 
-/** How far ahead the calendar shows when it comes from the iCal export (Airbnb's own feed covers ~1 year). */
-const ICAL_DAYS_AHEAD = 365;
+/** How far ahead guests can book: matches the 24-month availability window set on Airbnb. */
+const ICAL_DAYS_AHEAD = 730;
 
 /**
  * Airbnb availability. Uses the official iCal export link when it is set (AIRBNB_ICAL_KAJA/JANIS);
@@ -120,7 +120,7 @@ async function fetchAirbnbCalendarFromPage(id: PropertyId): Promise<CalendarDay[
   url.searchParams.set("listing_id", getProperty(id).airbnbId);
   url.searchParams.set("month", String(now.getUTCMonth() + 1));
   url.searchParams.set("year", String(now.getUTCFullYear()));
-  url.searchParams.set("count", "10");
+  url.searchParams.set("count", "24");
 
   const response = await fetch(url, {
     headers: {

@@ -236,7 +236,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
           </div>
         )}
       </main>
-      <Footer hideAirbnb />
+      <Footer />
     </div>
   );
 }

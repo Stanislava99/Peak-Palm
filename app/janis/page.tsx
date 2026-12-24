@@ -143,7 +143,7 @@ export default async function JanisPage() {
               balconies, and Thessaloniki is a short drive when you want the city.
             </p>
             <div className="rating-row">
-              <a className="rating-pill" href={house.airbnbUrl} target="_blank" rel="noreferrer">
+              <a className="rating-pill" href="#reviews">
                 <Stars score={rating.score} size={15} />
                 <strong>{rating.score.toFixed(2)}</strong>
                 <em>{rating.count} guest reviews</em>
@@ -205,7 +205,6 @@ export default async function JanisPage() {
           defaultGuests={house.defaultGuests}
           kicker={`The whole house · up to ${house.maxGuests} guests`}
           finePrint="Self check-in with a lockbox. Quiet hours are 11:00 pm to 8:00 am. The house is reserved for your group only."
-          airbnbUrl={house.airbnbUrl}
           intro={`Pick your dates and guests to see your direct price, ${DIRECT_DISCOUNT_LABEL} below booking platforms. At checkout you pay a 50% deposit (the rest paid on site, on arrival); the host then confirms your booking by email.`}
           initialDays={firstMonths(calendar.days)}
           initialError={calendar.error}
@@ -218,7 +217,6 @@ export default async function JanisPage() {
           live={rating.live}
           reviews={reviews}
           count={rating.count}
-          airbnbUrl={house.airbnbUrl}
           categories={categories.map(([key, label]) => ({ label, score: rating.categories[key] }))}
         />
 

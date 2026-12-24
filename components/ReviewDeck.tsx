@@ -20,8 +20,7 @@ function initials(name: string) {
  * A stacked deck of review cards: the next two cards peek out behind the current one.
  * Auto-advances (paused on hover, focus, hidden tab, or reduced motion); swipe, arrows and keys work too.
  */
-export function ReviewDeck({ reviews, airbnbUrl }: { reviews: Review[]; airbnbUrl: string }) {
-  const reviewsUrl = `${airbnbUrl.replace(/\/$/, "")}/reviews`;
+export function ReviewDeck({ reviews }: { reviews: Review[] }) {
   const count = reviews.length;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -148,9 +147,6 @@ export function ReviewDeck({ reviews, airbnbUrl }: { reviews: Review[]; airbnbUr
           <Icon name="arrow" size={18} />
         </button>
       </div>
-      <a className="review-all" href={reviewsUrl} target="_blank" rel="noreferrer">
-        All reviews on Airbnb <Icon name="arrow" size={14} />
-      </a>
     </div>
   );
 }

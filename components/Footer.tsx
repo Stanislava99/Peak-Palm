@@ -4,8 +4,7 @@ import { properties } from "@/lib/properties";
 import { contactEmail } from "@/lib/site-config";
 import { Lockup } from "./Logo";
 
-/** hideAirbnb: checkout pages leave out the Airbnb links. */
-export function Footer({ address, hideAirbnb }: { address?: string; hideAirbnb?: boolean }) {
+export function Footer({ address }: { address?: string }) {
   return (
     <footer className="site-footer">
       <div className="footer-brand">
@@ -22,11 +21,6 @@ export function Footer({ address, hideAirbnb }: { address?: string; hideAirbnb?:
               {properties.kaja.registration.label} {properties.kaja.registration.number}
             </span>
           ) : null}
-          {hideAirbnb ? null : (
-            <a href={properties.kaja.airbnbUrl} target="_blank" rel="noreferrer">
-              On Airbnb
-            </a>
-          )}
         </div>
         <div>
           <h2>Sea · Greece</h2>
@@ -37,11 +31,6 @@ export function Footer({ address, hideAirbnb }: { address?: string; hideAirbnb?:
               {properties.janis.registration.label} {properties.janis.registration.number}
             </span>
           ) : null}
-          {hideAirbnb ? null : (
-            <a href={properties.janis.airbnbUrl} target="_blank" rel="noreferrer">
-              On Airbnb
-            </a>
-          )}
         </div>
         <div>
           <h2>Stay</h2>

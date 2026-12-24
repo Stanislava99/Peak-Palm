@@ -13,7 +13,7 @@ export function RentalTeaser() {
           <h2>Want to reserve your ski lessons or equipment?</h2>
           <p>
             Skis, snowboards, boots, helmets and lessons from our partner shop in Bansko, ready when you arrive. Reserve
-            here, even if you booked Villa Kaja on Airbnb or Booking.com. Nothing is paid online.
+            here, wherever you booked Villa Kaja. Nothing is paid online.
           </p>
         </div>
         <a className="button primary" href="/ski-rental">

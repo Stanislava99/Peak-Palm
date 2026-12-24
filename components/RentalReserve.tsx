@@ -19,7 +19,7 @@ import { formatLong } from "@/lib/stay";
 import { track } from "@/lib/track";
 import { RentalPicker } from "./RentalPicker";
 
-const VIA = ["Airbnb", "Booking.com", "Directly with Frosina", "This website", "Other"];
+const VIA = ["A booking platform", "Directly with Frosina", "This website", "Other"];
 
 function addDays(date: string, n: number) {
   const d = new Date(`${date}T12:00:00Z`);

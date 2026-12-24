@@ -26,7 +26,7 @@ type Payload = {
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const VIA = ["Airbnb", "Booking.com", "Directly with Frosina", "This website", "Other"];
+const VIA = ["A booking platform", "Directly with Frosina", "This website", "Other"];
 
 export async function POST(request: Request) {
   const blocked = await guard(request, "rental", [

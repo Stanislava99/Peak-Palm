@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy notice",
   description: "How Sea & Ski Villas handles your personal details when you book, ask a question or leave a review.",
+  alternates: { canonical: "/privacy" },
 };
 
 const UPDATED = "9 November 2026";

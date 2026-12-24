@@ -1,5 +1,6 @@
 import { brand } from "@/lib/brand";
 import { HOSTS } from "@/lib/hosts";
+import { official } from "@/lib/official";
 import { properties } from "@/lib/properties";
 import { contactEmail } from "@/lib/site-config";
 import { Lockup } from "./Logo";
@@ -24,6 +25,11 @@ export function Footer({ address }: { address?: string }) {
           <a href={properties.kaja.airbnbUrl} target="_blank" rel="noreferrer">
             On Airbnb
           </a>
+          {official.kaja.social.map((s) => (
+            <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+              On {s.label}
+            </a>
+          ))}
         </div>
         <div>
           <h2>Sea · Greece</h2>
@@ -37,6 +43,11 @@ export function Footer({ address }: { address?: string }) {
           <a href={properties.janis.airbnbUrl} target="_blank" rel="noreferrer">
             On Airbnb
           </a>
+          {official.janis.social.map((s) => (
+            <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+              On {s.label}
+            </a>
+          ))}
         </div>
         <div>
           <h2>Stay</h2>

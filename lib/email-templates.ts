@@ -133,7 +133,44 @@ export function adminMessage(kind: "question" | "request", data: Record<string, 
   };
 }
 
+/** A guest wrote in the website chat (used when Telegram isn't set up, or didn't answer). */
+export function adminChatMessage(data: { house: string; name: string; email: string; message: string; page: string }) {
+  const title = "New chat message from the website";
+  const reply = `${getSiteUrl()}/admin?view=inbox`;
+  return {
+    subject: `${title} · ${data.house} · ${data.name || "Guest"}`,
+    html: layout(
+      title,
+      rows([
+        ["House", esc(data.house)],
+        ["Name", esc(data.name || "Not given")],
+        ["Email", esc(data.email || "Not given")],
+        ["Page", esc(data.page)],
+        ["Message", esc(data.message).replace(/\n/g, "<br>")],
+      ]) + button(reply, "Reply in the admin"),
+    ),
+    text: `${title}\nHouse: ${data.house}\nName: ${data.name || "Not given"}\nEmail: ${data.email || "Not given"}\nPage: ${data.page}\n\n${data.message}\n\nReply in the admin: ${reply}`,
+  };
+}
+
 /* ── Guest emails ── */
+
+/** The host answered in the website chat while the guest had left the page. */
+export function guestChatReply(data: { firstName: string; author: string; message: string; link: string }) {
+  const hello = data.firstName ? `Hi ${data.firstName},` : "Hello,";
+  return {
+    subject: `${data.author} replied to your message · ${brand.name}`,
+    html: layout(
+      `${data.author} replied`,
+      p(esc(hello)) +
+        p(`${esc(data.author)} answered your message on our website:`) +
+        `<blockquote style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #c8a46d;background:#f5efe3;border-radius:6px;font-size:15px;line-height:1.55">${esc(data.message).replace(/\n/g, "<br>")}</blockquote>` +
+        p("You can carry on the conversation in the chat on the website, or simply reply to this email.") +
+        button(data.link, "Open the chat"),
+    ),
+    text: `${hello}\n\n${data.author} answered your message on our website:\n\n${data.message}\n\nCarry on in the chat: ${data.link}\nOr simply reply to this email.`,
+  };
+}
 
 export function guestRequestReceived(b: Booking) {
   return {

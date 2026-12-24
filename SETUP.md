@@ -128,6 +128,35 @@ When everything works on the test site, repeat steps 3–4 with live keys for th
 - To test now: confirm a test booking, then click **Send review request** on it in `/admin`.
 - Publish critical reviews too; under EU consumer rules you must not hide genuine negative reviews. Use “Don’t publish” only for abusive, off-topic or personal-data content.
 
+## 7. Website chat, answered from Telegram
+
+Every public page has a "Chat with us" bubble (it needs the database). Each guest who writes gets **their own topic**
+in a Telegram group with Frosina and Nikola, named e.g. *Anna · Kaja · 13 Dec*. Whatever a host writes in that topic
+goes back to the guest's chat window; if the guest has left the page and gave an email, it is emailed to them too.
+Chats can also be read and answered in the admin under **Messages**. Without Telegram, guest messages are emailed to
+`NOTIFY_EMAILS` instead.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, pick a name (e.g. *Sea & Ski Chat*) and a username ending in
+   `bot`. Copy the token it gives you.
+2. Create a Telegram group with Frosina and Nikola (e.g. *Sea & Ski guests*) and add the bot to it.
+   Use a separate bot and group for the test site, so test chats don't reach the live group.
+3. **Turn on Topics:** open the group's info → **Edit** (pencil) → switch on **Topics** → save.
+4. **Make the bot an admin:** group info → **Administrators** → **Add Admin** → pick the bot → make sure
+   **Manage Topics** is on → save. (It needs this to open a topic for each guest and to see your answers.)
+5. In Vercel → the project → Settings → Environment Variables, add `TELEGRAM_BOT_TOKEN` and redeploy.
+6. Open the admin → **Setup** and press **Connect Telegram**.
+7. In the group (in **General**), send `/chatid`. The bot answers with a number (it starts with `-100`). Add it as
+   `TELEGRAM_CHAT_ID` in Vercel and redeploy. (Turning on Topics can change the number: send `/chatid` again
+   afterwards and update it if it's different.)
+8. Admin → **Setup** should now say *each guest gets their own topic*. Write in the chat bubble on the site and
+   answer in the new topic.
+
+How to answer: open the guest's topic and type. Everything written in a guest's topic goes to that guest, so talk
+between yourselves in **General**. A 👍 on your message means it reached the guest's chat; 🕊 means it was also
+emailed. If you delete or close a guest's topic and they write again, a new topic is opened. Without Topics (or if the
+bot isn't an admin), all chats arrive in one stream and you answer by swiping to reply to the guest's message.
+Chats are deleted after 2 years without activity.
+
 ## Visitor analytics (Umami Cloud)
 
 - Dashboard: https://cloud.umami.is.

@@ -147,6 +147,27 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                 houseName={house.name}
                 cancelled={one(params.cancelled) === "1"}
               />
+              {tax !== null ? (
+                <div className="checkout-tax" role="note">
+                  <span className="checkout-tax-icon" aria-hidden="true">
+                    <Icon name="tag" size={22} />
+                  </span>
+                  <div>
+                    <h3>Greek environmental tax: {formatMoney(tax)} to pay on arrival</h3>
+                    <p>
+                      Under Greek law ({ENV_TAX_LAW}), guests pay an environmental tax on arrival. It is{" "}
+                      <b>not part of the online price</b>.
+                    </p>
+                    <ul>
+                      <li>{ENV_TAX_RATES}.</li>
+                      <li>
+                        For your dates: <b>{formatMoney(tax)}</b>, paid on arrival.
+                      </li>
+                      <li>{ENV_TAX_RECEIPT}</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : null}
               <div className="checkout-policies">
                 <div>
                   <h3>Cancellation</h3>
@@ -165,20 +186,6 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                     ))}
                   </ul>
                 </div>
-                {tax !== null ? (
-                  <div className="checkout-tax">
-                    <h3>Greek environmental tax, paid on arrival</h3>
-                    <p className="checkout-policy-intro">
-                      Under Greek law ({ENV_TAX_LAW}), guests pay an environmental tax on arrival. It is not part of the
-                      online price.
-                    </p>
-                    <ul>
-                      <li>{ENV_TAX_RATES}.</li>
-                      <li>For your dates: {formatMoney(tax)}, paid on arrival.</li>
-                      <li>{ENV_TAX_RECEIPT}</li>
-                    </ul>
-                  </div>
-                ) : null}
               </div>
             </section>
 
@@ -247,7 +254,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                   <span>The other {DEPOSIT_LABEL}, paid on site, on arrival.</span>
                 </li>
                 {tax !== null ? (
-                  <li>
+                  <li className="is-tax">
                     <b>Also on arrival · {formatMoney(tax)}</b>
                     <span>Greek environmental tax, required by law, not included in the price above.</span>
                   </li>

@@ -22,9 +22,6 @@ export function Footer({ address }: { address?: string }) {
               {properties.kaja.registration.label} {properties.kaja.registration.number}
             </span>
           ) : null}
-          <a href={properties.kaja.airbnbUrl} target="_blank" rel="noreferrer">
-            On Airbnb
-          </a>
           {official.kaja.social.map((s) => (
             <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
               On {s.label}
@@ -40,9 +37,6 @@ export function Footer({ address }: { address?: string }) {
               {properties.janis.registration.label} {properties.janis.registration.number}
             </span>
           ) : null}
-          <a href={properties.janis.airbnbUrl} target="_blank" rel="noreferrer">
-            On Airbnb
-          </a>
           {official.janis.social.map((s) => (
             <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
               On {s.label}

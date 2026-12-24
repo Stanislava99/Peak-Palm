@@ -23,7 +23,6 @@ import Image from "next/image";
 export const revalidate = 1800;
 
 const house = getProperty("kaja");
-const AIRBNB_URL = house.airbnbUrl;
 
 const description =
   "Private holiday house in Bansko, Bulgaria, for groups of up to 15 guests. Five bedrooms, each with a bathroom, a private sauna, ski storage, parking, and about a five-minute walk to the gondola.";
@@ -138,7 +137,7 @@ export default async function VillaKajaPage() {
               morning and come back to your own sauna, kitchen, and living room.
             </p>
             <div className="rating-row">
-              <a className="rating-pill" href={AIRBNB_URL} target="_blank" rel="noreferrer">
+              <a className="rating-pill" href="#reviews">
                 <Stars score={rating.score} size={15} />
                 <strong>{rating.score.toFixed(2)}</strong>
                 <em>{rating.count} guest reviews</em>
@@ -199,7 +198,6 @@ export default async function VillaKajaPage() {
           defaultGuests={house.defaultGuests}
           kicker={`Whole chalet · up to ${house.maxGuests} guests`}
           finePrint="Check-in after 4:00 pm. Check-out by 11:00 am. The house is reserved for your group only."
-          airbnbUrl={AIRBNB_URL}
           intro={`Pick your dates and guests to see your direct price, ${DIRECT_DISCOUNT_LABEL} below booking platforms. At checkout you pay a 50% deposit (the rest paid on site, on arrival); the host then confirms your booking by email.`}
           initialDays={firstMonths(calendar.days)}
           initialError={calendar.error}
@@ -215,7 +213,6 @@ export default async function VillaKajaPage() {
           reviews={reviews}
           superhost
           count={rating.count}
-          airbnbUrl={AIRBNB_URL}
           categories={categories.map(([key, label]) => ({ label, score: rating.categories[key] }))}
         />
 

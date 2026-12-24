@@ -8,7 +8,7 @@ import { SecurePay } from "./SecurePay";
 import { Icon } from "./Icons";
 import { discountLabel } from "@/lib/price-math";
 import { formatMoney, type QuoteResult, type StayQuote } from "@/lib/pricing";
-import { stayLink, type PropertyId } from "@/lib/properties";
+import type { PropertyId } from "@/lib/properties";
 import { evaluateStay, formatLong, monthGrid, monthLabel } from "@/lib/stay";
 import { track, trackFunnel } from "@/lib/track";
 
@@ -18,7 +18,6 @@ type Props = {
   defaultGuests: number;
   kicker: string;
   finePrint: string;
-  airbnbUrl: string;
   intro: string;
   initialDays: CalendarDay[];
   initialError: string | null;
@@ -37,7 +36,6 @@ export function Availability({
   defaultGuests,
   kicker,
   finePrint,
-  airbnbUrl,
   intro,
   initialDays,
   initialError,
@@ -291,7 +289,7 @@ export function Availability({
         <aside className="stay-card">
           {discount > 0 ? (
             <p className="direct-badge">
-              <span>−{DIRECT_DISCOUNT_LABEL}</span> Book direct and pay {DIRECT_DISCOUNT_LABEL} less than at Airbnb prices
+              <span>−{DIRECT_DISCOUNT_LABEL}</span> Book direct and pay {DIRECT_DISCOUNT_LABEL} less than on booking platforms
             </p>
           ) : null}
           <p className="stay-kicker">{kicker}</p>
@@ -353,12 +351,6 @@ export function Availability({
               )}
             </>
           <p className="fine-print">{finePrint} A request on this page is not a confirmed stay.</p>
-          <p className="airbnb-alt">
-            Prefer Airbnb?{" "}
-            <a href={verdict?.ok && checkIn && checkOut ? stayLink(airbnbUrl, checkIn, checkOut, guests, "airbnb") : airbnbUrl} target="_blank" rel="noreferrer">
-              Book there
-            </a>
-          </p>
         </aside>
       </div>
       <div className={`mobile-bar${verdict?.ok && checkIn && checkOut ? " has-stay" : ""}`}>
@@ -382,7 +374,7 @@ export function Availability({
           <>
             <span className="mobile-bar-price">
               <strong>{discount > 0 ? `−${DIRECT_DISCOUNT_LABEL}` : "Book direct"}</strong>
-              <small>{discount > 0 ? "vs Airbnb prices when you book here" : "with the host, no platform fees"}</small>
+              <small>{discount > 0 ? "vs booking platforms when you book here" : "with the host, no platform fees"}</small>
             </span>
             <a href="#stay">Choose dates</a>
           </>
@@ -493,7 +485,7 @@ function PriceBox({
     return (
       <div className="price-box" aria-live="polite">
         <div className="price-row airbnb">
-          <span>{quote.source === "price-list" ? "At Airbnb prices" : "On booking platforms"}</span>
+          <span>On booking platforms</span>
           <s>{formatMoney(quote.airbnbTotal ?? 0)}</s>
         </div>
         <div className="price-row direct">
